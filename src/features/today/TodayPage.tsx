@@ -5,7 +5,8 @@ import { Plus } from 'lucide-react'
 import { db } from '../../db/schema'
 import { useSetting } from '../../db/settings'
 import { setDayType, useDayType } from '../../db/days'
-import type { Entry } from '../../db/types'
+import { MEAL_LABELS, type Entry } from '../../db/types'
+import type { TemplateDraft } from '../../db/logging'
 import { sumEntries } from '../../lib/macros'
 import { prettyDate } from '../../lib/dates'
 import { loadStreak } from '../../lib/streak'
@@ -13,6 +14,7 @@ import { useToday } from '../../lib/useToday'
 import Page, { Card } from '../../components/Page'
 import MealGroups from '../entries/MealGroups'
 import EntryEditSheet from '../entries/EntryEditSheet'
+import TemplateEditSheet from '../favorites/TemplateEditSheet'
 import DayTypeToggle from './DayTypeToggle'
 import ProgressCard from './ProgressCard'
 import StreakBadge from './StreakBadge'
@@ -24,6 +26,7 @@ export default function TodayPage() {
   const targets = useSetting('targets')
   const streak = useLiveQuery(() => loadStreak(today), [today])
   const [editing, setEditing] = useState<Entry | null>(null)
+  const [newFavorite, setNewFavorite] = useState<TemplateDraft | null>(null)
 
   const totals = sumEntries(entries ?? [])
 
@@ -37,7 +40,18 @@ export default function TodayPage() {
       <ProgressCard totals={totals} target={targets[dayType]} />
 
       <div className="mt-4">
-        {entries && entries.length > 0 && <MealGroups entries={entries} onSelect={setEditing} />}
+        {entries && entries.length > 0 && <MealGroups
+            entries={entries}
+            onSelect={setEditing}
+            onSaveFavorite={(meal, items) =>
+              setNewFavorite({
+                name: `My ${MEAL_LABELS[meal].toLowerCase()}`,
+                meal,
+                // Only items that still come from the library can be saved.
+                items: items.flatMap((e) => (e.foodId !== undefined ? [{ foodId: e.foodId, qty: e.qty }] : [])),
+              })
+            }
+          />}
         {entries && entries.length === 0 && (
           <Card className="text-center">
             <p className="text-neutral-400">Nothing logged yet today.</p>
@@ -53,6 +67,7 @@ export default function TodayPage() {
       </Link>
 
       <EntryEditSheet entry={editing} onClose={() => setEditing(null)} />
+      <TemplateEditSheet draft={newFavorite} onClose={() => setNewFavorite(null)} />
     </Page>
   )
 }
