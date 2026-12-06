@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/schema'
 import Page, { Card } from '../../components/Page'
+import TargetsCard from './TargetsCard'
 
 const isStandalone = () =>
   window.matchMedia('(display-mode: standalone)').matches ||
@@ -21,7 +22,8 @@ export default function SettingsPage() {
 
   return (
     <Page title="Settings">
-      <Card>
+      <TargetsCard />
+      <Card className="mt-4">
         <h2 className="mb-2 font-semibold">App status</h2>
         <dl className="grid grid-cols-[1fr_auto] gap-y-1 text-sm">
           <dt className="text-neutral-400">Foods in library</dt>
@@ -38,7 +40,7 @@ export default function SettingsPage() {
           <dd>{__APP_VERSION__}</dd>
         </dl>
       </Card>
-      <p className="mt-4 text-sm text-neutral-500">Targets, AI key, reminders and backup settings arrive in later steps.</p>
+      <p className="mt-4 text-sm text-neutral-500">AI key, reminders and backup settings arrive in later steps.</p>
     </Page>
   )
 }
