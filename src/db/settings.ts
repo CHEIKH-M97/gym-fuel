@@ -14,7 +14,12 @@ export const SETTING_DEFAULTS = {
   workerSecret: '',
   /** Epoch ms of the last JSON export, 0 = never. */
   lastBackupAt: 0,
+  /** Epoch ms until which the "back up your data" banner stays hidden. */
+  backupSnoozedUntil: 0,
 }
+
+/** Never written to backup files; kept on the device when a backup is restored. */
+export const SECRET_SETTING_KEYS: SettingKey[] = ['geminiApiKey', 'workerSecret']
 
 export type Settings = typeof SETTING_DEFAULTS
 export type SettingKey = keyof Settings

@@ -18,6 +18,7 @@ import TemplateEditSheet from '../favorites/TemplateEditSheet'
 import DayTypeToggle from './DayTypeToggle'
 import ProgressCard from './ProgressCard'
 import StreakBadge from './StreakBadge'
+import BackupReminder from './BackupReminder'
 
 export default function TodayPage() {
   const today = useToday()
@@ -36,6 +37,8 @@ export default function TodayPage() {
         <span className="text-neutral-400">{prettyDate(today)}</span>
         <DayTypeToggle value={dayType} onChange={(t) => setDayType(today, t)} />
       </div>
+
+      <BackupReminder />
 
       <ProgressCard totals={totals} target={targets[dayType]} />
 

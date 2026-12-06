@@ -38,3 +38,8 @@ export function prettyDate(iso: string): string {
     month: 'short',
   })
 }
+
+/** Whole days since an epoch-ms timestamp; null when the timestamp is 0 (never). */
+export function daysSince(ts: number, now = Date.now()): number | null {
+  return ts ? Math.floor((now - ts) / 86_400_000) : null
+}

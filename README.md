@@ -67,4 +67,12 @@ Every later `git push` to `main` redeploys. The installed app shows a **"A new v
 
 ## Gemini API key *(later — step 6)*
 ## Reminders: Cloudflare Worker, KV, VAPID keys *(later — step 8)*
-## Backup and restore *(later — step 5)*
+## Backup and restore
+
+All data lives only on your phone, and iOS can clear a web app's storage (low disk space, removing the app from the Home Screen). **Export a backup weekly.** Today shows a reminder when the last backup is 7+ days old.
+
+- **Settings → Backup → Export backup (JSON)**: on iPhone this opens the share sheet. Choose **Save to Files** (e.g. iCloud Drive), AirDrop it, or send it to yourself. The file is `gym-fuel-backup-YYYY-MM-DD.json`.
+- **Export meal log (CSV)**: one row per logged item with kcal/protein/carbs/fat, for Excel or Google Sheets.
+- **Restore from backup…**: pick a backup file, check the summary, then tap twice to confirm. It **replaces** everything on the phone.
+- Your **Gemini API key** and **Worker secret** are never written to backup files, and a restore keeps the ones already on the phone. After restoring on a new phone, enter them again in Settings.
+- **Persistent storage** (also in the Backup card) asks the browser not to clear the app's data on its own. iOS may still refuse, so backups remain the real safety net.
