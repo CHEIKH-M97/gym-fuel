@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { CalendarDays, Plus, Search, X } from 'lucide-react'
+import { CalendarDays, Camera, ChevronRight, Plus, Search, X } from 'lucide-react'
 import { db } from '../../db/schema'
 import { MEALS, MEAL_LABELS, type Food, type MealTemplate, type MealType } from '../../db/types'
 import { deleteEntries, logFood, logTemplate, useRecentFoods, type TemplateDraft } from '../../db/logging'
@@ -122,6 +122,19 @@ export default function LogPage() {
         </section>
       ) : (
         <>
+          {date === today && (
+            <Link
+              to="/coach"
+              className="mb-6 flex items-center gap-3 rounded-xl bg-neutral-900 px-4 py-3 ring-1 ring-white/5 active:bg-neutral-800"
+            >
+              <Camera size={20} className="shrink-0 text-lime-400" aria-hidden />
+              <span className="min-w-0 flex-1 text-sm">
+                <span className="block font-semibold">Describe or snap a meal</span>
+                <span className="block text-neutral-400">The coach estimates the macros for you to check</span>
+              </span>
+              <ChevronRight size={18} className="text-neutral-600" aria-hidden />
+            </Link>
+          )}
           <SectionTitle>Favorites</SectionTitle>
           <div className="mb-6 min-h-28">
             {templates && loadedFoods && <FavoritesRow

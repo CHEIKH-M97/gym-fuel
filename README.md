@@ -12,6 +12,7 @@ Vite · React · TypeScript · Tailwind CSS · Dexie (IndexedDB) · vite-plugin-
 
 ```
 src/
+  ai/         AI provider interface, Gemini client, coach prompt/context, chat + log-card logic
   app/        App shell: routes, bottom tab bar (generated from app/tabs.tsx), update banner
   db/         Dexie schema, types, seed data, settings helpers
   features/   One folder per screen: today, log, history, coach, settings
@@ -65,7 +66,39 @@ Every later `git push` to `main` redeploys. The installed app shows a **"A new v
 
 > Data added in Safari is not shared with the Home Screen app. Use the installed app only.
 
-## Gemini API key *(later — step 6)*
+## AI coach (Gemini)
+
+The **Coach** tab is a chat. Describe a meal (“2 eggs and a tabouna sandwich with tuna”) or send a photo, and the coach
+estimates the macros and shows a **log card**: change the meal, tap an item to edit its name, portion or macros, then
+tap **Log it** (or **Discard**). Nothing is logged without that tap, and **Undo** on the card removes what it logged.
+It also answers questions, and has one-tap prompts: *What should I eat?*, *Plan my day*, *Summarize today*.
+
+**Set up (once):**
+
+1. Open [Google AI Studio → API keys](https://aistudio.google.com/apikey), sign in with a Google account and create a key
+   (the free tier is enough).
+2. In Gym Fuel: **Settings → AI coach**, paste the key, tap **Save and test**. You should see “Connected to gemini-3.8-flash ✓”.
+
+**Model:** empty means `gemini-3.8-flash` (the current stable Flash model). If Google retires it or you hit limits, type
+another model id in Settings, e.g. `gemini-3.5-flash-lite` (lighter, higher free limits) or `gemini-flash-latest`
+(always the newest Flash). Current ids: <https://ai.google.dev/gemini-api/docs/models>.
+
+**Privacy:**
+
+- The key is stored only on the phone (IndexedDB) and is never written to backup files.
+- The app calls Google’s Gemini API directly from the phone, with `store: false`, so Google doesn't keep the conversation
+  on its side. There is no server in between.
+- Each coach message sends: your targets, today's log, totals for the last 7 days, your food library and the chat so far
+  (photos only for the latest few messages, resized to 1024 px). Nothing is sent unless you use the Coach tab.
+- On Google's free tier, Google may use prompts to improve its products. Don't send anything you wouldn't want reviewed.
+- The chat history stays on the phone (not in backups). **New chat** deletes it.
+
+**Errors:** a rejected key or unknown model links to Settings; rate limits (free tier: a few requests per minute) and
+offline show a **Retry** button. Logging in the Log tab never needs the internet.
+
+**Adding another provider later** (Groq, Claude): implement the `AiProvider` interface in `src/ai/types.ts`
+(`runTurn` with tool calls, `ping`) and return it from `getProvider()` in `src/ai/index.ts`.
+
 ## Reminders: Cloudflare Worker, KV, VAPID keys *(later — step 8)*
 ## Backup and restore
 

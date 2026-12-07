@@ -5,6 +5,7 @@ import { db } from '../../db/schema'
 import Page, { Card } from '../../components/Page'
 import TargetsCard from './TargetsCard'
 import BackupCard from './BackupCard'
+import AiCard from './AiCard'
 
 const isStandalone = () =>
   window.matchMedia('(display-mode: standalone)').matches ||
@@ -28,6 +29,7 @@ export default function SettingsPage() {
     <Page title="Settings">
       <div className="space-y-4">
         <TargetsCard />
+        <AiCard />
         <BackupCard />
         <Card>
           <h2 className="mb-2 font-semibold">App status</h2>
@@ -45,7 +47,7 @@ export default function SettingsPage() {
           </dl>
         </Card>
       </div>
-      <p className="mt-4 text-sm text-neutral-500">AI key and reminders arrive in later steps.</p>
+      <p className="mt-4 text-sm text-neutral-500">Reminders arrive in a later step.</p>
     </Page>
   )
 }

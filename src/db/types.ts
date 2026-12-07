@@ -100,3 +100,42 @@ export interface SettingRow {
   key: string
   value: unknown
 }
+
+// ---- Coach chat ----
+
+/** One food line inside an AI log proposal. Macros are per serving, like Entry. */
+export interface ProposalItem {
+  name: string
+  /** Set when the item is a food from the library. */
+  foodId?: number
+  servingLabel: string
+  qty: number
+  p: number
+  c: number
+  f: number
+}
+
+/** An editable "log this?" card the AI put in the chat. Nothing is logged until the user confirms. */
+export interface LogProposal {
+  /** The model's function-call id (or a generated one). */
+  callId: string
+  date: string
+  meal: MealType
+  items: ProposalItem[]
+  status: 'pending' | 'logged' | 'dismissed'
+  /** Entries created when the card was confirmed (for undo). */
+  entryIds?: number[]
+}
+
+export interface ChatMessage {
+  id?: number
+  role: 'user' | 'assistant'
+  text: string
+  /** User photo, already resized: a JPEG data URL. */
+  image?: string
+  proposals?: LogProposal[]
+  /** Provider that produced an assistant message and its native transcript, replayed on the next request. */
+  provider?: string
+  raw?: unknown[]
+  createdAt: number
+}
