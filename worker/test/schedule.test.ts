@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { DEFAULT_PUSH_CONFIG, dueAt, inQuietHours, normalizeConfig, planForDate, splitFor, type PushConfig } from '../../src/push/schedule.ts'
+import { DEFAULT_PUSH_CONFIG, dueAt, inQuietHours, messageFor, normalizeConfig, planForDate, pushPayload, splitFor, type PushConfig } from '../../src/push/schedule.ts'
 
 // 2026-12-07 is a Monday. Africa/Tunis is UTC+1 all year.
 const at = (date: string, hhmm: string) => new Date(`${date}T${hhmm}:00+01:00`)
@@ -77,4 +77,11 @@ test('normalizeConfig survives junk', () => {
   assert.equal(c.gym.time, '18:00')
   assert.equal(c.gym.anchorIndex, 0)
   assert.equal(c.quiet.start, '23:30')
+})
+
+test('payload is a classic push message the service worker rewrites', () => {
+  const p = pushPayload(messageFor(cfg(), 'lunch', '2026-12-07'), 'https://example.org/app/')
+  assert.deepEqual(Object.keys(p).sort(), ['body', 'tag', 'title', 'url'])
+  assert.equal(p.url, 'https://example.org/app/#/log?meal=lunch&r=lunch')
+  assert.equal(p.tag, 'gf-lunch')
 })

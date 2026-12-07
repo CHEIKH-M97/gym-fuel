@@ -1,11 +1,24 @@
 // Runs in the service worker when a reminder arrives: rewrites the Worker's generic text with
 // numbers from the local database. Nothing here leaves the phone.
 import { db } from '../db/schema'
-import { getSetting } from '../db/settingsStore'
+import { getSetting, setSetting } from '../db/settingsStore'
 import { dayTypeFor } from '../db/dayType'
 import { MEAL_LABELS, type Entry, type MealType } from '../db/types'
 import { addDays, daysSince, todayISO } from '../lib/dates'
 import { sumEntries } from '../lib/macros'
+
+/** What happened to the last push that reached the service worker (for Settings → Reminders). */
+export interface PushDiagnostics {
+  at: number
+  ms: number
+  tag: string
+  /** Where the message came from: the push data, or the notification iOS proposed. */
+  source: 'data' | 'proposed' | 'none'
+  result: 'personalized' | 'failed' | 'timeout'
+  detail: string
+}
+
+export const recordPush = (d: PushDiagnostics) => setSetting('lastPush', d)
 
 export interface IncomingNotification {
   title: string

@@ -390,17 +390,17 @@ export const REMINDER_LABELS: Record<Exclude<ReminderId, 'test'>, string> = {
   backup: 'Weekly backup',
 }
 
-/** Declarative Web Push payload (iOS 18.4+); older browsers hand the same JSON to the service worker. */
+/**
+ * Classic Web Push payload, handled by the app's service worker (sw.ts), which rewrites the text with
+ * local numbers and always shows a notification.
+ * Declarative Web Push (`web_push: 8030`) was tried first: on iOS the platform displayed it directly and
+ * never woke the service worker, even with `mutable: true`, so the numbers could not be filled in.
+ */
 export function pushPayload(msg: PushMessage, appUrl: string) {
   return {
-    web_push: 8030,
-    notification: {
-      title: msg.title,
-      body: msg.body,
-      navigate: `${appUrl}#${msg.route}`,
-      tag: `gf-${msg.id}`,
-      lang: 'en',
-      silent: false,
-    },
+    title: msg.title,
+    body: msg.body,
+    tag: `gf-${msg.id}`,
+    url: `${appUrl}#${msg.route}`,
   }
 }

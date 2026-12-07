@@ -20,6 +20,26 @@ export default function ConnectionCard() {
   return stored ? <Connection {...stored} /> : null
 }
 
+/** What the service worker did with the last push (written by sw.ts). */
+function LastPush() {
+  const last = useLiveQuery(() => getSetting('lastPush'))
+  if (last === undefined) return null
+  if (last === null) return <p className="mt-2 text-xs text-neutral-500">No reminder has reached the app’s code yet.</p>
+  const time = new Date(last.at).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' })
+  const what =
+    last.result === 'personalized'
+      ? `personalized ✓ (${last.ms} ms)`
+      : last.result === 'timeout'
+        ? 'shown as sent: filling in the numbers took too long'
+        : `shown as sent: ${last.detail || 'error'}`
+  return (
+    <p className={`mt-2 text-xs ${last.result === 'personalized' ? 'text-neutral-500' : 'text-amber-300'}`}>
+      Last reminder handled by the app: {time} · {last.tag.replace(/^gf-/, '') || 'untagged'} · {what}
+      {last.source === 'none' ? ' · no message data' : last.source === 'proposed' ? ' · via iOS proposal' : ''}
+    </p>
+  )
+}
+
 function Connection({ url: savedUrl, secret: savedSecret, vapid }: { url: string; secret: string; vapid: string }) {
   const [url, setUrl] = useState(savedUrl)
   const [secret, setSecret] = useState(savedSecret)
@@ -125,6 +145,7 @@ function Connection({ url: savedUrl, secret: savedSecret, vapid }: { url: string
                 : 'This browser doesn’t support push notifications.'}
             </p>
           ) : subscribed ? (
+            <>
             <div className="flex flex-wrap items-center gap-2">
               <span className="mr-auto flex items-center gap-1.5 text-sm font-medium text-lime-400">
                 <BellRing size={16} aria-hidden /> Notifications on
@@ -150,6 +171,8 @@ function Connection({ url: savedUrl, secret: savedSecret, vapid }: { url: string
                 <BellOff size={16} aria-hidden /> Turn off
               </button>
             </div>
+            <LastPush />
+            </>
           ) : (
             <>
               <button

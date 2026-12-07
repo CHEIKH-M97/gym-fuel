@@ -147,8 +147,10 @@ request needs your shared secret.
   it, and the 16:00 "log check" only if nothing has been logged since breakfast.
 - **Real numbers, computed on the phone.** The Worker's text is generic, and your phone fills in the numbers when the
   notification arrives: "Post-gym 🍗 You're at 92 / 160 g protein: 68 g to go", or "Lunch logged ✓ 1,350 kcal left".
-  Messages use Apple's Declarative Web Push format (iOS 18.4+): if the phone can't add the numbers in time, the generic
-  text is shown instead.
+  If that fails or takes more than 3 seconds, the generic text is shown instead. Settings → Reminders shows what
+  happened to the last reminder ("personalized ✓" or the reason it wasn't).
+  (Apple's newer *Declarative* Web Push format was tried first, but iOS showed those messages without waking the app,
+  so the numbers could never be filled in. The Worker sends classic Web Push messages instead.)
 - **Quiet hours** (default 23:30–07:30) and **Pause** (today, or until a date). Wording varies from day to day.
 
 Notifications open the right screen when tapped (e.g. Log with Lunch selected). They can arrive up to about a
@@ -183,8 +185,7 @@ If your repo isn't `gym-fuel` on your own GitHub Pages, change `VAPID_SUBJECT` i
 
 ### Turn reminders on (on the iPhone)
 
-1. Open Gym Fuel **from the Home Screen** (push doesn't work in a Safari tab). You need iOS 16.4+, and 18.4+ for the
-   Declarative Web Push fallback text.
+1. Open Gym Fuel **from the Home Screen** (push doesn't work in a Safari tab). You need iOS 16.4+.
 2. **Settings → Reminders**: paste the Worker URL and the shared secret, then tap **Save and check**. You should see
    "Connected ✓".
 3. Tap **Enable notifications**, then **Allow**. iOS only asks after a tap, and only once. If you tapped *Don't Allow*,
