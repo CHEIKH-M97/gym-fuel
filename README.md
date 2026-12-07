@@ -6,7 +6,7 @@ A personal meal and macro tracker for iPhone, built as a PWA. All data stays on 
 
 ## Stack
 
-Vite · React · TypeScript · Tailwind CSS · Dexie (IndexedDB) · vite-plugin-pwa (custom service worker in `src/sw.ts`) · GitHub Pages.
+Vite · React · TypeScript · Tailwind CSS · Dexie (IndexedDB) · barcode-detector (ZXing WebAssembly) · vite-plugin-pwa (custom service worker in `src/sw.ts`) · GitHub Pages.
 
 ## Project layout
 
@@ -15,8 +15,8 @@ src/
   ai/         AI provider interface, Gemini client, coach prompt/context, chat + log-card logic
   app/        App shell: routes, bottom tab bar (generated from app/tabs.tsx), update banner
   db/         Dexie schema, types, seed data, settings helpers
-  features/   One folder per screen: today, log, history, coach, settings
-  lib/        Pure helpers: macro math, Africa/Tunis dates
+  features/   One folder per screen: today, log, history, coach, settings (+ barcode: scanner and new-product sheet)
+  lib/        Helpers: macro math, Africa/Tunis dates, Open Food Facts client, barcode decoder (lazy-loaded)
   sw.ts       Service worker: offline precache + push notifications
 public/       logo.svg is the source for all generated icons and splash screens
 pwa-assets.config.ts   Icon / iOS splash screen generation
@@ -98,6 +98,27 @@ offline show a **Retry** button. Logging in the Log tab never needs the internet
 
 **Adding another provider later** (Groq, Claude): implement the `AiProvider` interface in `src/ai/types.ts`
 (`runTurn` with tool calls, `ping`) and return it from `getProvider()` in `src/ai/index.ts`.
+
+## Barcode scanning
+
+**Log → the barcode icon** in the search bar opens the camera. Point it at the barcode, and it reads EAN-13, EAN-8,
+UPC-A and UPC-E.
+
+- **A product you've scanned before** opens straight from your library and only asks for the quantity. This works offline.
+- **A new product** is looked up on [Open Food Facts](https://world.openfoodfacts.org) (free, no key). You get its
+  name and the label values per 100 g, all editable. Pick what one serving means in the app: **100 g**, the product's own
+  serving (e.g. **1 serving · 45 g**) or any number of grams. **Save to my foods** saves it with its barcode, then you pick
+  the quantity and meal.
+- **Not in Open Food Facts, or offline:** the same form opens empty. Copy the values from the label, and the barcode is
+  still saved, so the next scan finds it. Products sold in Tunisia are often missing, so you can add them on
+  openfoodfacts.org or with their app.
+- **Camera blocked or not focusing?** Type the number printed under the barcode in the field at the bottom of the scanner.
+  iOS asks for camera permission when the scanner opens. If you denied it, set iPhone Settings → Apps → Safari →
+  Camera to *Ask* or *Allow*, then reopen the app.
+
+iOS Safari has no built-in barcode API, so the app uses the ZXing decoder compiled to WebAssembly (`barcode-detector`
+package). The decoder (~950 KB) is shipped with the app and cached for offline use, not loaded from a CDN, and it only
+loads when you open the scanner.
 
 ## Reminders: Cloudflare Worker, KV, VAPID keys *(later — step 8)*
 ## Backup and restore

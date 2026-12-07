@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { CalendarDays, Camera, ChevronRight, Plus, Search, X } from 'lucide-react'
+import { CalendarDays, Camera, ChevronRight, Plus, ScanBarcode, Search, X } from 'lucide-react'
 import { db } from '../../db/schema'
 import { MEALS, MEAL_LABELS, type Food, type MealTemplate, type MealType } from '../../db/types'
 import { deleteEntries, logFood, logTemplate, useRecentFoods, type TemplateDraft } from '../../db/logging'
@@ -18,6 +18,8 @@ import TemplateEditSheet from '../favorites/TemplateEditSheet'
 import FoodList from './FoodList'
 import AddFoodSheet from './AddFoodSheet'
 import FoodEditSheet, { type FoodEditTarget } from './FoodEditSheet'
+import ScannerOverlay from '../barcode/ScannerOverlay'
+import BarcodeFoodSheet from '../barcode/BarcodeFoodSheet'
 
 const isMeal = (m: string | null): m is MealType => MEALS.includes(m as MealType)
 
@@ -52,6 +54,8 @@ export default function LogPage() {
   const [adding, setAdding] = useState<Food | null>(null)
   const [editingFood, setEditingFood] = useState<FoodEditTarget | null>(null)
   const [editingTemplate, setEditingTemplate] = useState<TemplateDraft | null>(null)
+  const [scanning, setScanning] = useState(false)
+  const [newBarcode, setNewBarcode] = useState<string | null>(null)
   const { toast, show, dismiss } = useToast()
 
   const where = `${MEAL_LABELS[meal]}${date === today ? '' : ` · ${prettyDate(date)}`}`
@@ -65,6 +69,14 @@ export default function LogPage() {
   const addTemplate = async (t: MealTemplate) => {
     const ids = await logTemplate(t, meal, date)
     show(`Added ${t.name} to ${where}`, () => deleteEntries(ids))
+  }
+
+  // A barcode already in the library opens the quantity sheet straight away (works offline).
+  const onScanned = async (code: string) => {
+    setScanning(false)
+    const known = await db.foods.where('barcode').equals(code).first()
+    if (known) setAdding(known)
+    else setNewBarcode(code)
   }
 
   const results = query.trim() ? foods.filter((f) => matches(f.name, query)) : []
@@ -102,6 +114,13 @@ export default function LogPage() {
             <X size={18} />
           </button>
         )}
+        <button
+          onClick={() => setScanning(true)}
+          aria-label="Scan a barcode"
+          className="-mr-2 grid h-10 w-10 place-items-center rounded-lg text-lime-400 active:bg-neutral-800"
+        >
+          <ScanBarcode size={22} />
+        </button>
       </label>
 
       <div className="mb-5">
@@ -192,6 +211,15 @@ export default function LogPage() {
         onClose={() => setEditingTemplate(null)}
         onSaved={(name) => show(`Saved favorite “${name}”`)}
       />
+      <BarcodeFoodSheet
+        code={newBarcode}
+        onClose={() => setNewBarcode(null)}
+        onSaved={(food) => {
+          setNewBarcode(null)
+          setAdding(food)
+        }}
+      />
+      {scanning && <ScannerOverlay onCode={onScanned} onClose={() => setScanning(false)} />}
       <Toast toast={toast} onDismiss={dismiss} />
     </Page>
   )
