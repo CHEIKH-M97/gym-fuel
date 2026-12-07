@@ -3,10 +3,11 @@ import { Link } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { AlertTriangle, ArrowUp, Camera, Square, WifiOff, X } from 'lucide-react'
 import { db } from '../../db/schema'
-import { getSetting } from '../../db/settings'
+import { getSetting, setSetting } from '../../db/settings'
 import type { ChatMessage } from '../../db/types'
 import { addUserMessage, clearChat, runAssistant } from '../../ai/chat'
 import { AiError, type AiErrorKind } from '../../ai/types'
+import { GEMINI_LIGHT_MODEL } from '../../ai/gemini'
 import { resizeImage } from '../../lib/image'
 import { useOnline } from '../../lib/useOnline'
 import { useToday } from '../../lib/useToday'
@@ -135,6 +136,18 @@ export default function CoachPage() {
                 <Link to="/settings?section=ai" className="grid h-10 place-items-center rounded-xl bg-neutral-800 px-4 font-semibold">
                   Open Settings
                 </Link>
+              )}
+              {error?.kind === 'server' && error.text.includes(GEMINI_LIGHT_MODEL) && (
+                <button
+                  onClick={async () => {
+                    await setSetting('geminiModel', GEMINI_LIGHT_MODEL)
+                    await run()
+                  }}
+                  disabled={!online}
+                  className="h-10 rounded-xl bg-neutral-800 px-4 font-semibold disabled:opacity-40"
+                >
+                  Use lighter model
+                </button>
               )}
             </div>
           </li>

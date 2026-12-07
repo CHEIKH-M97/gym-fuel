@@ -17,11 +17,16 @@ const IMAGE_WINDOW = 4
 
 type Step = { type: string } & Record<string, unknown>
 
+/** Waits before retrying when Gemini is overloaded (HTTP 5xx). Overload spikes are usually short. */
+const RETRY_DELAYS_MS = [1500, 4000]
+/** Lighter model suggested when the default is overloaded. */
+export const GEMINI_LIGHT_MODEL = 'gemini-3.5-flash-lite'
+
 /** Model ids that rejected thinking_level; retried without it for the rest of the session. */
 const noThinkingLevel = new Set<string>()
 
 export function createGemini(apiKey: string, model: string): AiProvider {
-  async function post(body: Record<string, unknown>, signal?: AbortSignal): Promise<Step[]> {
+  async function post(body: Record<string, unknown>, signal?: AbortSignal, attempt = 0): Promise<Step[]> {
     const withThinking = !noThinkingLevel.has(model)
     const request = withThinking ? { ...body, generation_config: { thinking_level: 'low' } } : body
     let res: Response
@@ -41,7 +46,11 @@ export function createGemini(apiKey: string, model: string): AiProvider {
       const err = readError(json)
       if (res.status === 400 && withThinking && /thinking/i.test(err.message)) {
         noThinkingLevel.add(model)
-        return post(body, signal)
+        return post(body, signal, attempt)
+      }
+      if (res.status >= 500 && attempt < RETRY_DELAYS_MS.length) {
+        await wait(RETRY_DELAYS_MS[attempt], signal)
+        return post(body, signal, attempt + 1)
       }
       throw toAiError(res.status, err, model)
     }
@@ -56,7 +65,7 @@ export function createGemini(apiKey: string, model: string): AiProvider {
     model,
 
     async runTurn({ system, history, tools, onToolCall, signal }: TurnRequest) {
-      const base = toInput(history)
+      const base = toInput(history, model)
       const toolDefs = tools.map((t) => ({ type: 'function', ...t }))
       const transcript: Step[] = []
       for (let round = 0; round < MAX_ROUNDS; round++) {
@@ -98,10 +107,11 @@ export function createGemini(apiKey: string, model: string): AiProvider {
 }
 
 /** Chat rows → Interactions API input steps. */
-function toInput(history: ChatMessage[]): Step[] {
+function toInput(history: ChatMessage[], model: string): Step[] {
   return history.flatMap((m, i): Step[] => {
     if (m.role === 'assistant') {
-      if (m.provider === 'gemini' && Array.isArray(m.raw) && m.raw.length) return m.raw as Step[]
+      // Native steps carry thought signatures that only the same model accepts; other turns go as plain text.
+      if (m.provider === `gemini:${model}` && Array.isArray(m.raw) && m.raw.length) return m.raw as Step[]
       return m.text ? [{ type: 'model_output', content: [{ type: 'text', text: m.text }] }] : []
     }
     const content: Record<string, unknown>[] = []
@@ -168,6 +178,26 @@ function toAiError(http: number, err: ApiError, model: string): AiError {
     )
   if (http === 404 || (/model/i.test(err.message) && /not (found|supported)|unknown|invalid/i.test(err.message)))
     return new AiError('model', `The model “${model}” isn’t available. Pick another in Settings → AI coach.${detail}`)
-  if (http >= 500) return new AiError('server', `Gemini is busy or down right now. Try again in a moment.${detail}`)
+  if (http >= 500)
+    return new AiError(
+      'server',
+      `${model} is overloaded on Google’s side right now (temporary, not a problem with your key). Tap Retry in a minute` +
+        (model === GEMINI_LIGHT_MODEL ? '.' : `, or switch the model to ${GEMINI_LIGHT_MODEL} in Settings → AI coach.`),
+    )
   return new AiError('other', `Gemini error ${http}${detail}`)
+}
+
+function wait(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(new AiError('cancelled', 'Stopped.'))
+    const timer = setTimeout(resolve, ms)
+    signal?.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer)
+        reject(new AiError('cancelled', 'Stopped.'))
+      },
+      { once: true },
+    )
+  })
 }

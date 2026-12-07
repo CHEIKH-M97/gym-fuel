@@ -134,7 +134,7 @@ export interface ChatMessage {
   /** User photo, already resized: a JPEG data URL. */
   image?: string
   proposals?: LogProposal[]
-  /** Provider that produced an assistant message and its native transcript, replayed on the next request. */
+  /** "provider:model" that produced an assistant message, and its native transcript (replayed to the same model only). */
   provider?: string
   raw?: unknown[]
   createdAt: number

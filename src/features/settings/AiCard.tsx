@@ -36,7 +36,9 @@ function AiForm({ initialKey, initialModel }: { initialKey: string; initialModel
       await provider.ping()
       setStatus({ kind: 'ok', text: `Saved. Connected to ${provider.model} ✓` })
     } catch (e) {
-      setStatus({ kind: 'error', text: e instanceof AiError ? e.message : String(e) })
+      const text = e instanceof AiError ? e.message : String(e)
+      // A 5xx comes after Google has accepted the key.
+      setStatus({ kind: 'error', text: e instanceof AiError && e.kind === 'server' ? `Key accepted ✓ but ${text}` : text })
     }
   }
 

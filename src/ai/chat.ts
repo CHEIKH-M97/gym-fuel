@@ -50,7 +50,7 @@ export async function runAssistant(today: string, signal?: AbortSignal): Promise
     role: 'assistant',
     text: text || (proposals.length ? '' : 'I didn’t get a reply from the model. Try rephrasing.'),
     proposals: proposals.length ? proposals : undefined,
-    provider: provider.id,
+    provider: `${provider.id}:${provider.model}`,
     raw,
     createdAt: Date.now(),
   })
