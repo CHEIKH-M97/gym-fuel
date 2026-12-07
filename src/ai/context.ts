@@ -1,6 +1,6 @@
 import { db } from '../db/schema'
 import { getSetting } from '../db/settings'
-import { DEFAULT_DAY_TYPE } from '../db/days'
+import { dayTypeFor } from '../db/days'
 import { MEALS, MEAL_LABELS, type Entry, type Food } from '../db/types'
 import { addDays, prettyDate, TIME_ZONE } from '../lib/dates'
 import { entryTotals, fmtG, fmtKcal, kcalOf, sumEntries, type Totals } from '../lib/macros'
@@ -37,14 +37,15 @@ const fmtTotals = (t: Totals) => `${fmtKcal(t.kcal)} kcal, P ${fmtG(t.p)} g, C $
 /** System instruction: fixed coaching rules + a fresh snapshot of the user's data. */
 export async function buildCoachSystem(today: string, now = new Date()): Promise<string> {
   const weekStart = addDays(today, -7)
-  const [targets, dayRows, todayEntries, weekEntries, foods] = await Promise.all([
+  const [targets, pushConfig, dayRows, todayEntries, weekEntries, foods] = await Promise.all([
     getSetting('targets'),
+    getSetting('pushConfig'),
     db.days.where('date').between(weekStart, today, true, true).toArray(),
     db.entries.where('date').equals(today).toArray(),
     db.entries.where('date').between(weekStart, today, true, false).toArray(),
     db.foods.orderBy('updatedAt').reverse().limit(LIBRARY_LIMIT).toArray(),
   ])
-  const dayType = (d: string) => dayRows.find((r) => r.date === d)?.dayType ?? DEFAULT_DAY_TYPE
+  const dayType = (d: string) => dayTypeFor(d, dayRows.find((r) => r.date === d)?.dayType, pushConfig.gym)
   const type = dayType(today)
   const target = targets[type]
   const eaten = sumEntries(todayEntries)

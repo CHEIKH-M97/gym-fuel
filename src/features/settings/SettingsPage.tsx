@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
-import { useLocation } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { BellRing, ChevronRight } from 'lucide-react'
 import { db } from '../../db/schema'
 import Page, { Card } from '../../components/Page'
 import TargetsCard from './TargetsCard'
@@ -30,6 +31,17 @@ export default function SettingsPage() {
       <div className="space-y-4">
         <TargetsCard />
         <AiCard />
+        <Link
+          to="/settings/reminders"
+          className="flex items-center gap-3 rounded-2xl bg-neutral-900 p-4 ring-1 ring-white/5 active:bg-neutral-800"
+        >
+          <BellRing size={20} className="shrink-0 text-lime-400" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">Reminders</span>
+            <span className="block text-sm text-neutral-400">Gym schedule, meal reminders, smart nudges</span>
+          </span>
+          <ChevronRight size={18} className="text-neutral-600" aria-hidden />
+        </Link>
         <BackupCard />
         <Card>
           <h2 className="mb-2 font-semibold">App status</h2>
@@ -47,7 +59,6 @@ export default function SettingsPage() {
           </dl>
         </Card>
       </div>
-      <p className="mt-4 text-sm text-neutral-500">Reminders arrive in a later step.</p>
     </Page>
   )
 }

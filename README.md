@@ -15,9 +15,11 @@ src/
   ai/         AI provider interface, Gemini client, coach prompt/context, chat + log-card logic
   app/        App shell: routes, bottom tab bar (generated from app/tabs.tsx), update banner
   db/         Dexie schema, types, seed data, settings helpers
-  features/   One folder per screen: today, log, history, coach, settings (+ barcode: scanner and new-product sheet)
+  features/   One folder per screen: today, log, history, coach, settings, reminders (+ barcode: scanner and new-product sheet)
   lib/        Helpers: macro math, Africa/Tunis dates, Open Food Facts client, barcode decoder (lazy-loaded)
-  sw.ts       Service worker: offline precache + push notifications
+  push/       Reminders: schedule logic shared with the Worker, Worker client, background sync, notification text
+  sw.ts       Service worker: offline precache + push notifications (rewrites reminder text from local data)
+worker/       Cloudflare Worker that sends the reminders (deployed separately, see "Reminders")
 public/       logo.svg is the source for all generated icons and splash screens
 pwa-assets.config.ts   Icon / iOS splash screen generation
 .github/workflows/deploy.yml   Build and deploy to GitHub Pages on every push to main
@@ -120,7 +122,96 @@ iOS Safari has no built-in barcode API, so the app uses the ZXing decoder compil
 package). The decoder (~950 KB) is shipped with the app and cached for offline use, not loaded from a CDN, and it only
 loads when you open the scanner.
 
-## Reminders: Cloudflare Worker, KV, VAPID keys *(later — step 8)*
+## Reminders (push notifications)
+
+iOS can't schedule notifications for a Home Screen web app, so a tiny **Cloudflare Worker on your own free account**
+sends them as Web Push messages through Apple's push service. Each minute it checks whether a reminder is due in
+Africa/Tunis time.
+
+```
+Worker cron (every minute) ──push──▶ Apple Push Service ──▶ iPhone ──▶ Gym Fuel service worker ──▶ notification
+```
+
+**What the Worker stores** (one KV record): your push subscription (Apple's random push URL and keys), the reminder
+schedule and gym routine, and, only if *Skip reminders you don't need* is on, today's checkmarks (which meals have
+something logged, and whether protein is hit). **It never gets foods, amounts, targets or your Gemini key.** Every
+request needs your shared secret.
+
+**What's smart about it:**
+
+- **Gym-aware.** Set your gym days, session time and split rotation (Push → Pull → Legs). Gym days get a morning brief
+  ("Pull day 🏋️ gym at 18:00"), a pre-gym fuel reminder, a "time to go" reminder and a post-gym protein reminder.
+  Rest days get a rest-day brief. Gym days also become **Training** days on Today automatically (rest days → Rest),
+  and you can still switch by hand. Skipped a session? Set the next split on the Reminders page and the rotation follows.
+- **Skips what you don't need** (Layer 3, optional). No "log lunch" if lunch is logged, no protein nudge once you've hit
+  it, and the 16:00 "log check" only if nothing has been logged since breakfast.
+- **Real numbers, computed on the phone.** The Worker's text is generic, and your phone fills in the numbers when the
+  notification arrives: "Post-gym 🍗 You're at 92 / 160 g protein: 68 g to go", or "Lunch logged ✓ 1,350 kcal left".
+  Messages use Apple's Declarative Web Push format (iOS 18.4+): if the phone can't add the numbers in time, the generic
+  text is shown instead.
+- **Quiet hours** (default 23:30–07:30) and **Pause** (today, or until a date). Wording varies from day to day.
+
+Notifications open the right screen when tapped (e.g. Log with Lunch selected). They can arrive up to about a
+minute late.
+
+### Set up the Worker (once, ~10 minutes)
+
+You need Node 20+ and a free [Cloudflare account](https://dash.cloudflare.com/sign-up). From the repo:
+
+```bash
+cd worker
+npm install
+npx wrangler login                          # opens the browser to authorize Wrangler
+
+# 1. Storage: creates the KV namespace and prints its id
+npx wrangler kv namespace create STATE
+#    → paste the printed id into wrangler.jsonc, replacing REPLACE_WITH_YOUR_KV_NAMESPACE_ID
+
+# 2. Push keys: prints a private key (a JSON line); paste it when asked
+npm run vapid
+npx wrangler secret put VAPID_PRIVATE_JWK
+
+# 3. Shared secret: any long random string; you'll paste the same one into the app
+openssl rand -base64 24                      # or make one up
+npx wrangler secret put SHARED_SECRET
+
+# 4. Deploy: prints your Worker URL, e.g. https://gym-fuel-push.<you>.workers.dev
+npx wrangler deploy
+```
+
+If your repo isn't `gym-fuel` on your own GitHub Pages, change `VAPID_SUBJECT` in `wrangler.jsonc` to your app's URL.
+
+### Turn reminders on (on the iPhone)
+
+1. Open Gym Fuel **from the Home Screen** (push doesn't work in a Safari tab). You need iOS 16.4+, and 18.4+ for the
+   Declarative Web Push fallback text.
+2. **Settings → Reminders**: paste the Worker URL and the shared secret, then tap **Save and check**. You should see
+   "Connected ✓".
+3. Tap **Enable notifications**, then **Allow**. iOS only asks after a tap, and only once. If you tapped *Don't Allow*,
+   turn notifications back on in iPhone Settings → Notifications → Gym Fuel.
+4. Tap **Send test**. Within a few seconds you get "Gym Fuel ✓ … your phone filled this in: N kcal left today".
+5. Set your **gym schedule**, adjust times, and choose whether to **skip reminders you don't need**. Changes sync to the
+   Worker automatically while the app is open.
+
+### Costs and limits (Cloudflare free plan)
+
+The per-minute cron is ~1,440 runs and KV reads a day (limit 100,000). KV writes happen only when you change settings
+or log food with skipping on, roughly 10–30 a day (limit 1,000). Sending a push takes a few milliseconds of CPU
+(limit 10 ms per run).
+
+### Develop and test the Worker
+
+```bash
+cd worker
+npm test            # Web Push encryption checked against the reference decryptor (http_ece), VAPID, schedule rules
+npm run check       # TypeScript
+npm run dev         # local Worker with a fake KV; needs a .dev.vars file with SHARED_SECRET and VAPID_PRIVATE_JWK
+npx wrangler tail   # live logs from the deployed Worker ("push lunch → web.push.apple.com: 201", "skip lunch: …")
+```
+
+The schedule logic (`src/push/schedule.ts`) is shared by the app (Reminders page preview) and the Worker, so the
+preview shows exactly what the Worker will send.
+
 ## Backup and restore
 
 All data lives only on your phone, and iOS can clear a web app's storage (low disk space, removing the app from the Home Screen). **Export a backup weekly.** Today shows a reminder when the last backup is 7+ days old.

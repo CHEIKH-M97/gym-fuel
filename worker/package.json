@@ -1,0 +1,19 @@
+{
+  "name": "gym-fuel-push",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --test-scheduled",
+    "deploy": "wrangler deploy",
+    "types": "wrangler types",
+    "vapid": "node scripts/vapid.mjs",
+    "test": "node --test \"test/*.test.ts\"",
+    "check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "http_ece": "^1.2.1",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.171.1"
+  }
+}

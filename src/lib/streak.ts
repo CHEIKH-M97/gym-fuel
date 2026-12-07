@@ -1,6 +1,7 @@
 import { db } from '../db/schema'
 import { getSetting } from '../db/settings'
 import type { DayType, Targets } from '../db/types'
+import { dayTypeFor } from '../db/dayType'
 import { addDays } from './dates'
 
 export interface Streak {
@@ -17,12 +18,12 @@ export interface Streak {
  */
 export function computeStreak(
   proteinByDate: Map<string, number>,
-  dayTypeByDate: Map<string, DayType>,
+  dayTypeOf: (date: string) => DayType,
   targets: Targets,
   today: string,
 ): Streak {
   const hit = (date: string) =>
-    (proteinByDate.get(date) ?? 0) >= targets[dayTypeByDate.get(date) ?? 'training'].p
+    (proteinByDate.get(date) ?? 0) >= targets[dayTypeOf(date)].p
   const todayHit = hit(today)
   let date = todayHit ? today : addDays(today, -1)
   let days = 0
@@ -36,13 +37,14 @@ export function computeStreak(
 /** Reads the last year of entries and computes the protein streak. */
 export async function loadStreak(today: string): Promise<Streak> {
   const since = addDays(today, -366)
-  const [entries, days, targets] = await Promise.all([
+  const [entries, days, targets, pushConfig] = await Promise.all([
     db.entries.where('date').between(since, today, true, true).toArray(),
     db.days.where('date').between(since, today, true, true).toArray(),
     getSetting('targets'),
+    getSetting('pushConfig'),
   ])
   const protein = new Map<string, number>()
   for (const e of entries) protein.set(e.date, (protein.get(e.date) ?? 0) + e.p * e.qty)
   const dayTypes = new Map(days.map((d) => [d.date, d.dayType]))
-  return computeStreak(protein, dayTypes, targets, today)
+  return computeStreak(protein, (d) => dayTypeFor(d, dayTypes.get(d), pushConfig.gym), targets, today)
 }

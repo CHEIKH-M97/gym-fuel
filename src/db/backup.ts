@@ -1,7 +1,8 @@
 import { db } from './schema'
-import { SECRET_SETTING_KEYS } from './settings'
+import { SECRET_SETTING_KEYS } from './settingsStore'
 import { MEALS, MEAL_LABELS, type DayInfo, type Entry, type Food, type MealTemplate, type Reminder, type SettingRow } from './types'
-import { DEFAULT_DAY_TYPE } from './days'
+import { dayTypeFor } from './dayType'
+import { getSetting } from './settingsStore'
 import { entryTotals } from '../lib/macros'
 
 /** Bump when the backup format changes in a way older versions can't read. */
@@ -176,7 +177,7 @@ const r1 = (n: number) => Math.round(n * 10) / 10
 
 /** Meal log as CSV (one row per entry, totals for the logged quantity). Starts with a BOM so Excel reads "é" correctly. */
 export async function buildMealLogCsv(): Promise<string> {
-  const [entries, days] = await Promise.all([db.entries.toArray(), db.days.toArray()])
+  const [entries, days, pushConfig] = await Promise.all([db.entries.toArray(), db.days.toArray(), getSetting('pushConfig')])
   const types = new Map(days.map((d) => [d.date, d.dayType]))
   entries.sort((a, b) => a.date.localeCompare(b.date) || MEALS.indexOf(a.meal) - MEALS.indexOf(b.meal) || a.createdAt - b.createdAt)
   const header = ['date', 'day_type', 'meal', 'food', 'qty', 'serving', 'kcal', 'protein_g', 'carbs_g', 'fat_g']
@@ -184,7 +185,7 @@ export async function buildMealLogCsv(): Promise<string> {
     const t = entryTotals(e)
     return [
       e.date,
-      types.get(e.date) ?? DEFAULT_DAY_TYPE,
+      dayTypeFor(e.date, types.get(e.date), pushConfig.gym),
       MEAL_LABELS[e.meal],
       e.name,
       e.qty,

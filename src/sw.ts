@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
+import { composeNotification } from './push/compose'
 
 declare let self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: Array<string | { url: string; revision: string | null }>
@@ -16,37 +17,51 @@ self.addEventListener('message', (event) => {
   if (event.data?.type === 'SKIP_WAITING') self.skipWaiting()
 })
 
-// ---- Web Push (reminders, step 8) ----
-interface PushPayload {
+// ---- Web Push reminders ----
+// The Worker sends a Declarative Web Push message (iOS 18.4+ can show it without this code):
+//   { web_push: 8030, notification: { title, body, navigate, tag } }
+// Here the generic text is replaced with numbers from the local database. If that fails or is slow,
+// the original text is shown. iOS requires a notification for every push, so one is always shown.
+interface DeclarativeNotification {
   title?: string
   body?: string
   tag?: string
-  /** Hash route to open on tap, e.g. "#/log". */
-  url?: string
+  navigate?: string
+}
+
+function readPayload(event: PushEvent): DeclarativeNotification {
+  try {
+    const data = event.data?.json() as { notification?: DeclarativeNotification; title?: string; body?: string; url?: string } | undefined
+    if (data?.notification) return data.notification
+    return { title: data?.title, body: data?.body, navigate: data?.url }
+  } catch {
+    return { body: event.data?.text() }
+  }
 }
 
 self.addEventListener('push', (event) => {
-  let data: PushPayload = {}
-  try {
-    data = event.data?.json() ?? {}
-  } catch {
-    data = { body: event.data?.text() }
-  }
-  // iOS revokes push permission if a push doesn't show a notification, so always show one.
+  const n = readPayload(event)
+  const original = { title: n.title || 'Gym Fuel', body: n.body ?? '' }
   event.waitUntil(
-    self.registration.showNotification(data.title ?? 'Gym Fuel', {
-      body: data.body ?? '',
-      tag: data.tag,
-      icon: 'pwa-192x192.png',
-      badge: 'pwa-64x64.png',
-      data: { url: data.url ?? '' },
-    }),
+    (async () => {
+      const timeout = new Promise<typeof original>((resolve) => setTimeout(() => resolve(original), 3000))
+      const text = await Promise.race([composeNotification({ ...original, tag: n.tag }).catch(() => original), timeout])
+      await self.registration.showNotification(text.title, {
+        body: text.body,
+        tag: n.tag,
+        icon: 'pwa-192x192.png',
+        badge: 'pwa-64x64.png',
+        data: { url: n.navigate ?? '' },
+      })
+    })(),
   )
 })
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const target = new URL(self.registration.scope + (event.notification.data?.url ?? '')).href
+  const url = String(event.notification.data?.url ?? '')
+  // Absolute URL from the Worker, or a hash route relative to the app.
+  const target = /^https?:/.test(url) ? url : new URL(self.registration.scope + url).href
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
