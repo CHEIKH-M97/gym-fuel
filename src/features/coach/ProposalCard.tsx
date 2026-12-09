@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { Check, ChevronRight, Sparkles } from 'lucide-react'
+import { Check, ChevronRight } from 'lucide-react'
 import { MEALS, MEAL_LABELS, type LogProposal, type MealType, type ProposalItem } from '../../db/types'
 import { confirmProposal, setProposal, undoProposal } from '../../ai/chat'
 import { wasCorrected } from '../../db/dishMemory'
 import { kcalOf, fmtG, fmtKcal, type Totals } from '../../lib/macros'
 import { prettyDate } from '../../lib/dates'
-import MacroLine from '../../components/MacroLine'
+import MacroHero from './MacroHero'
 import ProposalItemSheet from './ProposalItemSheet'
 
 const itemTotals = (i: ProposalItem): Totals => ({ kcal: kcalOf(i) * i.qty, p: i.p * i.qty, c: i.c * i.qty, f: i.f * i.qty })
@@ -48,7 +48,7 @@ export default function ProposalCard({ messageId, proposal, today }: Props) {
 
   if (proposal.status === 'dismissed') {
     return (
-      <div className="flex items-center justify-between rounded-2xl bg-neutral-900/60 px-4 py-3 text-sm text-neutral-500 ring-1 ring-white/5">
+      <div className="flex items-center justify-between rounded-3xl bg-neutral-900/60 px-4 py-3 text-sm text-neutral-500 ring-1 ring-white/5">
         <span>
           {proposal.replaced ? 'Replaced by a newer card' : 'Discarded'}: {proposal.items.map((i) => i.name).join(', ')}
         </span>
@@ -62,10 +62,13 @@ export default function ProposalCard({ messageId, proposal, today }: Props) {
   return (
     <section
       aria-label={`Log card: ${MEAL_LABELS[proposal.meal]}`}
-      className={`rounded-2xl bg-neutral-900 p-4 ring-1 ${pending ? 'ring-lime-400/40' : 'ring-white/5'}`}
+      className={`rounded-3xl bg-neutral-900 bg-gradient-to-b p-5 ${
+        pending
+          ? 'coach-border coach-border-live from-lime-400/10 to-transparent to-45% shadow-[0_12px_48px_-20px_rgb(163_230_53/0.5)]'
+          : 'from-lime-400/5 to-transparent ring-1 ring-lime-400/20'
+      }`}
     >
-      <header className="mb-3 flex items-center gap-2 text-sm">
-        {pending ? <Sparkles size={16} className="text-lime-400" aria-hidden /> : <Check size={16} className="text-lime-400" aria-hidden />}
+      <header className="mb-4 flex min-h-9 items-center gap-2 text-sm">
         {pending ? (
           <>
             <span className="text-neutral-400">Log to</span>
@@ -73,7 +76,7 @@ export default function ProposalCard({ messageId, proposal, today }: Props) {
               value={proposal.meal}
               onChange={(e) => update({ meal: e.target.value as MealType })}
               aria-label="Meal"
-              className="rounded-lg bg-neutral-800 px-2 py-1 font-semibold text-neutral-100 outline-none"
+              className="h-9 rounded-full bg-white/10 px-3 font-semibold text-neutral-50 outline-none"
             >
               {MEALS.map((m) => (
                 <option key={m} value={m}>
@@ -84,13 +87,27 @@ export default function ProposalCard({ messageId, proposal, today }: Props) {
             <span className="text-neutral-400">{when}</span>
           </>
         ) : (
-          <span className="font-semibold text-lime-400">
-            Logged to {MEAL_LABELS[proposal.meal]} {when}
-          </span>
+          <>
+            <span className="coach-gradient coach-pop grid h-7 w-7 shrink-0 place-items-center rounded-full text-neutral-950">
+              <Check size={16} strokeWidth={3} aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1 font-semibold text-neutral-50">
+              Logged to {MEAL_LABELS[proposal.meal]} {when}
+            </span>
+            <button
+              onClick={() => act(() => undoProposal(messageId, proposal))}
+              disabled={busy}
+              className="-my-2 -mr-2 h-11 px-2 font-semibold text-neutral-400 active:text-neutral-200"
+            >
+              Undo
+            </button>
+          </>
         )}
       </header>
 
-      <ul className="mb-3 divide-y divide-white/5">
+      <MacroHero totals={sum(proposal.items)} />
+
+      <ul className="mt-4 divide-y divide-white/5 border-t border-white/5">
         {proposal.items.map((item, i) => {
           const t = itemTotals(item)
           return (
@@ -98,7 +115,7 @@ export default function ProposalCard({ messageId, proposal, today }: Props) {
               <button
                 onClick={() => pending && setEditing(i)}
                 disabled={!pending}
-                className="flex w-full items-center gap-3 py-2 text-left"
+                className="flex min-h-14 w-full items-center gap-3 py-2.5 text-left"
               >
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-medium">
@@ -119,8 +136,6 @@ export default function ProposalCard({ messageId, proposal, today }: Props) {
           )
         })}
       </ul>
-
-      <MacroLine totals={sum(proposal.items)} />
 
       {pending && proposal.replaces && (
         <p className="mt-3 text-sm text-amber-300">This replaces the meal you already logged from the earlier card.</p>
@@ -144,32 +159,24 @@ export default function ProposalCard({ messageId, proposal, today }: Props) {
               Also save new items to My foods
             </label>
           )}
-          <div className="mt-3 flex gap-3">
+          <div className="mt-4 flex gap-2">
             <button
               onClick={() => update({ status: 'dismissed' })}
               disabled={busy}
-              className="h-11 rounded-xl bg-neutral-800 px-4 text-sm font-semibold text-neutral-300"
+              className="h-12 rounded-2xl bg-white/5 px-4 text-sm font-semibold text-neutral-300 active:bg-white/10"
             >
               Discard
             </button>
             <button
               onClick={() => act(() => confirmProposal(messageId, proposal, saveToLibrary))}
               disabled={busy || !proposal.items.length}
-              className="h-11 flex-1 rounded-xl bg-lime-400 font-semibold text-neutral-950 active:bg-lime-300 disabled:opacity-40"
+              className="coach-gradient h-12 flex-1 rounded-2xl font-semibold text-neutral-950 transition-transform active:scale-[0.98] disabled:opacity-40"
             >
               {proposal.replaces ? 'Update log' : 'Log it'}
             </button>
           </div>
         </>
-      ) : (
-        <button
-          onClick={() => act(() => undoProposal(messageId, proposal))}
-          disabled={busy}
-          className="mt-3 h-10 w-full rounded-xl bg-neutral-800 text-sm font-semibold text-neutral-300"
-        >
-          Undo
-        </button>
-      )}
+      ) : null}
 
       <ProposalItemSheet
         key={editing ?? 'closed'}
