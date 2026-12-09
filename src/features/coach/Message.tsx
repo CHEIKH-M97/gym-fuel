@@ -1,4 +1,5 @@
 import type { ChatMessage } from '../../db/types'
+import { cleanReply } from '../../ai/cleanReply'
 import { TIME_ZONE } from '../../lib/dates'
 import Markdown from '../../components/Markdown'
 import CoachOrb from './CoachOrb'
@@ -41,7 +42,7 @@ export default function Message({ message: m, today, scanning, onAnswer }: Props
       </p>
       {m.text && (
         <div className="text-neutral-200">
-          <Markdown text={m.text} />
+          <Markdown text={cleanReply(m.text)} />
         </div>
       )}
       {m.proposals?.map((p) => <ProposalCard key={p.callId} messageId={m.id!} proposal={p} today={today} />)}

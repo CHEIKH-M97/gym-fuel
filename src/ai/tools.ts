@@ -1,4 +1,5 @@
 import { MEALS, type ChatQuestion, type Food, type LogProposal, type MealType, type ProposalItem } from '../db/types'
+import { CHECK_PLAN } from './plan'
 import type { ToolCall, ToolDef } from './types'
 
 const num = (description: string) => ({ type: 'number', description })
@@ -59,7 +60,7 @@ export const ASK_QUESTION: ToolDef = {
   },
 }
 
-export const COACH_TOOLS: ToolDef[] = [PROPOSE_LOG, ASK_QUESTION]
+export const COACH_TOOLS: ToolDef[] = [PROPOSE_LOG, ASK_QUESTION, CHECK_PLAN]
 
 export function questionFromCall(call: ToolCall): ChatQuestion | null {
   const text = String(call.args.question ?? '').trim().slice(0, 160)

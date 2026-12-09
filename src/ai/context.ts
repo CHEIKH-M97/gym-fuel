@@ -6,15 +6,19 @@ import { TUNISIAN_FOODS } from '../data/tunisianFoods'
 import { MEALS, MEAL_LABELS, type Entry, type Food } from '../db/types'
 import { addDays, prettyDate, TIME_ZONE } from '../lib/dates'
 import { entryTotals, fmtG, fmtKcal, kcalOf, sumEntries, type Totals } from '../lib/macros'
+import { RECENT_DAYS, recentFoods } from './plan'
 
 /** Foods listed in the prompt (most recently edited first). */
 const LIBRARY_LIMIT = 250
+/** Foods listed as eaten in the last week (most frequent first). */
+const RECENT_LIMIT = 80
 
 const INSTRUCTIONS = `You are the nutrition coach and food-logging assistant inside Gym Fuel, a personal meal-tracking app.
 The user is a university student in Tunisia doing body recomposition (lose fat, keep and build muscle) and lifts weights.
 
 Style
 - Short, direct and friendly. They read on a phone: short paragraphs or bullet lists, no tables, no big headings (bold text is fine).
+- Send only the final answer. Never write your reasoning, notes, drafts or calculations in the reply.
 - Use grams and kcal, rounded sensibly. Reply in the language the user writes in (default English).
 
 Food context
@@ -34,6 +38,12 @@ Logging
 - Questions about food that don't involve eating it ("is lablabi good post-gym?") get an answer, not a log card.
 - The entries listed under "Today so far" are already logged; don't log them again.
 
+Meal plans
+- Before sending a plan, call check_plan with every item. The app adds it up and says what to change. Fix it and check again until the result is ok, then copy the app's numbers exactly.
+- Never claim a plan hits the targets unless the check said ok. Otherwise say plainly what is off.
+- "Foods I've eaten" or "my usual foods" means the list "Foods eaten in the last 7 days" below. If they want only those, use nothing else and set only_recent_foods to true.
+- A plan for later is not a log: don't call propose_log for it.
+
 Tunisian dishes
 - The library has common Tunisian dishes in a normal version. "Dish versions" below gives a light and a rich version of each.
 - If the meal looks normal, use the dish's food_id. If it's clearly lighter or richer (oil, fat, meat, plate size), don't use food_id: give your own numbers between normal and that version, keep the dish's name, and say why in a few words.
@@ -50,12 +60,13 @@ const fmtTotals = (t: Totals) => `${fmtKcal(t.kcal)} kcal, P ${fmtG(t.p)} g, C $
 
 /** System instruction: fixed coaching rules + a fresh snapshot of the user's data. */
 export async function buildCoachSystem(today: string, now = new Date()): Promise<string> {
-  const weekStart = addDays(today, -7)
+  const weekStart = addDays(today, -RECENT_DAYS)
+  const tomorrow = addDays(today, 1)
   const [targets, pushConfig, memory, dayRows, todayEntries, weekEntries, foods] = await Promise.all([
     getSetting('targets'),
     getSetting('pushConfig'),
     getSetting('dishMemory'),
-    db.days.where('date').between(weekStart, today, true, true).toArray(),
+    db.days.where('date').between(weekStart, tomorrow, true, true).toArray(),
     db.entries.where('date').equals(today).toArray(),
     db.entries.where('date').between(weekStart, today, true, false).toArray(),
     db.foods.orderBy('updatedAt').reverse().limit(LIBRARY_LIMIT).toArray(),
@@ -70,6 +81,7 @@ export async function buildCoachSystem(today: string, now = new Date()): Promise
   lines.push(`Now: ${prettyDate(today)} (${today}), ${time} in Tunisia.`)
   lines.push(`Today is a ${type} day. Targets: ${target.kcal} kcal, P ${target.p} g, C ${target.c} g, F ${target.f} g.`)
   lines.push(`Other day type targets (${type === 'training' ? 'rest' : 'training'}): ${fmtTarget(targets[type === 'training' ? 'rest' : 'training'])}.`)
+  lines.push(`Tomorrow (${tomorrow}) is a ${dayType(tomorrow)} day, unless the user says otherwise.`)
   lines.push(`Meals in the app: ${MEALS.map((m) => `${m} (${MEAL_LABELS[m]})`).join(', ')}.`)
   lines.push('')
   lines.push('## Today so far')
@@ -90,6 +102,13 @@ export async function buildCoachSystem(today: string, now = new Date()): Promise
     const es = weekEntries.filter((e) => e.date === d)
     const t = targets[dayType(d)]
     lines.push(es.length ? `- ${d} ${dayType(d)}: ${fmtTotals(sumEntries(es))} (target ${t.kcal} kcal, P ${t.p} g)` : `- ${d}: nothing logged`)
+  }
+  const recent = recentFoods([...weekEntries, ...todayEntries]).slice(0, RECENT_LIMIT)
+  if (recent.length) {
+    lines.push('')
+    lines.push(`## Foods eaten in the last ${RECENT_DAYS} days, today included (id | name | serving | kcal | P | C | F, per serving | times eaten)`)
+    for (const r of recent)
+      lines.push(`${r.foodId ?? '-'} | ${r.name} | ${r.servingLabel} | ${fmtKcal(r.kcal)} | ${fmtG(r.p)} | ${fmtG(r.c)} | ${fmtG(r.f)} | ${r.times}×`)
   }
   lines.push('')
   lines.push('## Food library (id | name | serving | kcal | P | C | F, per serving)')

@@ -5,6 +5,8 @@ export interface ToolDef {
   name: string
   description: string
   parameters: Record<string, unknown>
+  /** A helper the user never sees: text the model writes alongside the call is a draft and isn't shown. */
+  internal?: boolean
 }
 
 export interface ToolCall {

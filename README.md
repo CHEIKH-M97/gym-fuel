@@ -216,7 +216,7 @@ Gemini key, then Settings → Reminders → Save and check → Enable notificati
 ## Updating
 
 Every push to `main` redeploys the app. The installed app checks hourly and when opened, and shows **"A new version
-is available → Update"**. Settings → Version shows the running build (`1.2.0+<commit>`). The Worker is updated
+is available → Update"**. Settings → Version shows the running build (`1.2.1+<commit>`). The Worker is updated
 separately with `cd worker && npx wrangler deploy`.
 
 ## Troubleshooting

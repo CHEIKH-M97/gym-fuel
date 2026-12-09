@@ -7,6 +7,7 @@ import { kcalOf } from '../lib/macros'
 import { mealForHour } from '../lib/meals'
 import { buildCoachSystem } from './context'
 import { getProvider } from './index'
+import { CHECK_PLAN, checkPlan } from './plan'
 import { ASK_QUESTION, COACH_TOOLS, PROPOSE_LOG, proposalFromCall, questionFromCall } from './tools'
 
 /** Messages sent as context: enough for follow-ups, small enough to stay fast and cheap. */
@@ -34,6 +35,7 @@ export async function runAssistant(today: string, signal?: AbortSignal): Promise
   const proposals: LogProposal[] = []
   let question: ChatQuestion | undefined
   let corrects = false
+  let planChecks = 0
 
   const { text, raw } = await provider.runTurn({
     system,
@@ -47,6 +49,7 @@ export async function runAssistant(today: string, signal?: AbortSignal): Promise
           ? { status: 'shown_to_user', note: 'Wait for the answer. Do not repeat the question in your text.' }
           : { error: 'Needs a question and 2 to 4 options.' }
       }
+      if (call.name === CHECK_PLAN.name) return checkPlan(call, today, ++planChecks)
       if (call.name !== PROPOSE_LOG.name) return { error: `Unknown tool ${call.name}` }
       const p = proposalFromCall(call, foodsById, today, mealForHour(tunisHour()))
       if (!p.items.length) return { error: 'No valid items. Each item needs a name and macros.' }
