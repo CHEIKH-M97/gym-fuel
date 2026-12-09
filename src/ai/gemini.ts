@@ -26,9 +26,10 @@ export const GEMINI_LIGHT_MODEL = 'gemini-3.5-flash-lite'
 const noThinkingLevel = new Set<string>()
 
 export function createGemini(apiKey: string, model: string): AiProvider {
-  async function post(body: Record<string, unknown>, signal?: AbortSignal, attempt = 0): Promise<Step[]> {
+  /** `thinking`: "low" keeps chat fast; photos get "medium" because portions are hard to judge. */
+  async function post(body: Record<string, unknown>, signal?: AbortSignal, thinking: 'low' | 'medium' = 'low', attempt = 0): Promise<Step[]> {
     const withThinking = !noThinkingLevel.has(model)
-    const request = withThinking ? { ...body, generation_config: { thinking_level: 'low' } } : body
+    const request = withThinking ? { ...body, generation_config: { thinking_level: thinking } } : body
     let res: Response
     try {
       res = await fetch(ENDPOINT, {
@@ -46,11 +47,11 @@ export function createGemini(apiKey: string, model: string): AiProvider {
       const err = readError(json)
       if (res.status === 400 && withThinking && /thinking/i.test(err.message)) {
         noThinkingLevel.add(model)
-        return post(body, signal, attempt)
+        return post(body, signal, thinking, attempt)
       }
       if (res.status >= 500 && attempt < RETRY_DELAYS_MS.length) {
         await wait(RETRY_DELAYS_MS[attempt], signal)
-        return post(body, signal, attempt + 1)
+        return post(body, signal, thinking, attempt + 1)
       }
       throw toAiError(res.status, err, model)
     }
@@ -66,10 +67,11 @@ export function createGemini(apiKey: string, model: string): AiProvider {
 
     async runTurn({ system, history, tools, onToolCall, signal }: TurnRequest) {
       const base = toInput(history, model)
+      const thinking = history.at(-1)?.image ? 'medium' : 'low'
       const toolDefs = tools.map((t) => ({ type: 'function', ...t }))
       const transcript: Step[] = []
       for (let round = 0; round < MAX_ROUNDS; round++) {
-        const steps = (await post({ system_instruction: system, input: [...base, ...transcript], tools: toolDefs }, signal)).filter(
+        const steps = (await post({ system_instruction: system, input: [...base, ...transcript], tools: toolDefs }, signal, thinking)).filter(
           (s) => s.type !== 'user_input',
         )
         // Keep every model step (thoughts included, unchanged): stateless mode requires them on the next request.

@@ -3,6 +3,7 @@ import { SECRET_SETTING_KEYS } from './settingsStore'
 import { MEALS, MEAL_LABELS, type DayInfo, type Entry, type Food, type MealTemplate, type Reminder, type SettingRow } from './types'
 import { dayTypeFor } from './dayType'
 import { getSetting } from './settingsStore'
+import { ensureDishes } from './dishes'
 import { entryTotals } from '../lib/macros'
 
 /** Bump when the backup format changes in a way older versions can't read. */
@@ -165,6 +166,8 @@ export async function restoreBackup(backup: Backup): Promise<void> {
     ])
     await db.reminders.bulkAdd(reminders)
   })
+  // Backups from before the Tunisian dishes existed don't contain them.
+  await ensureDishes()
 }
 
 // ---- CSV ----

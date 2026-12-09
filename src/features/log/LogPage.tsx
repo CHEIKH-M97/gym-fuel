@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { CalendarDays, Camera, ChevronRight, Plus, ScanBarcode, Search, X } from 'lucide-react'
 import { db } from '../../db/schema'
 import { MEALS, MEAL_LABELS, type Food, type MealTemplate, type MealType } from '../../db/types'
-import { deleteEntries, logFood, logTemplate, useRecentFoods, type TemplateDraft } from '../../db/logging'
+import { deleteEntries, logBread, logFood, logTemplate, useRecentFoods, type TemplateDraft } from '../../db/logging'
 import { prettyDate, tunisHour } from '../../lib/dates'
 import { mealForHour } from '../../lib/meals'
 import { matches } from '../../lib/text'
@@ -60,10 +60,11 @@ export default function LogPage() {
 
   const where = `${MEAL_LABELS[meal]}${date === today ? '' : ` · ${prettyDate(date)}`}`
 
-  const addFood = async (food: Food, qty: number) => {
+  const addFood = async (food: Food, qty: number, bread: number) => {
     setAdding(null)
     const ids = await logFood(food, qty, meal, date)
-    show(`Added ${food.name} × ${qty} to ${where}`, () => deleteEntries(ids))
+    if (bread) ids.push(...(await logBread(bread, meal, date)))
+    show(`Added ${food.name} × ${qty}${bread ? ' + bread' : ''} to ${where}`, () => deleteEntries(ids))
   }
 
   const addTemplate = async (t: MealTemplate) => {
@@ -79,6 +80,7 @@ export default function LogPage() {
     else setNewBarcode(code)
   }
 
+  const dishes = foods.filter((f) => f.dishId)
   const results = query.trim() ? foods.filter((f) => matches(f.name, query)) : []
 
   return (
@@ -176,6 +178,16 @@ export default function LogPage() {
                 />
               </div>
             </>
+          )}
+
+          {dishes.length > 0 && (
+            <details className="group mb-6">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-2xl bg-neutral-900 px-4 ring-1 ring-white/5 group-open:mb-2 [&::-webkit-details-marker]:hidden">
+                <span className="flex-1 font-medium">🇹🇳 Tunisian dishes · {dishes.length}</span>
+                <ChevronRight size={18} className="text-neutral-600 transition-transform group-open:rotate-90" aria-hidden />
+              </summary>
+              <FoodList foods={dishes} onSelect={setAdding} note={(f) => noteFor(lastQty.get(f.id!))} />
+            </details>
           )}
 
           <SectionTitle>All foods · {foods.length}</SectionTitle>

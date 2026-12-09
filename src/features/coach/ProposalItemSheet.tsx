@@ -40,20 +40,20 @@ function ItemForm({ item, onSave, onRemove }: Omit<Props, 'item' | 'onClose'> & 
   const c = parseNum(macros.c)
   const f = parseNum(macros.f)
   const valid = name.trim() !== '' && serving.trim() !== '' && [p, c, f].every((n) => Number.isFinite(n) && n >= 0)
-  const perServing = valid ? { p, c, f } : { p: 0, c: 0, f: 0 }
+  const sameMacros = p === item.p && c === item.c && f === item.f
+  const explicitKcal = sameMacros && item.kcal !== undefined ? { kcal: item.kcal } : {}
+  const perServing = valid ? { p, c, f, ...explicitKcal } : { p: 0, c: 0, f: 0 }
   const totals = { kcal: kcalOf(perServing) * qty, p: perServing.p * qty, c: perServing.c * qty, f: perServing.f * qty }
 
   const save = () => {
     if (!valid) return
-    const next: ProposalItem = { name: name.trim(), servingLabel: serving.trim(), qty, p, c, f }
+    const next: ProposalItem = { name: name.trim(), servingLabel: serving.trim(), qty, p, c, f, ...explicitKcal, ...(item.ai ? { ai: item.ai } : {}) }
     // Still the library food only if its name, serving and macros are unchanged.
     const sameFood =
       item.foodId !== undefined &&
       next.name === item.name &&
       next.servingLabel === item.servingLabel &&
-      p === item.p &&
-      c === item.c &&
-      f === item.f
+      sameMacros
     if (sameFood) next.foodId = item.foodId
     onSave(next)
   }

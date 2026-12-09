@@ -26,13 +26,13 @@ reminders are optional, and they send only what's listed under [Privacy](#privac
 | Screen | What it does |
 |---|---|
 | **Today** | Calories ring (left/over), protein, carbs and fat bars, **Training/Rest** switch, meals grouped by type, tap an entry to edit or delete it, ★ to save a meal as a favorite, protein-streak badge, weekly backup reminder |
-| **Log** | Four ways to log: **quick pick** (search, Recent with your last quantity, all foods A–Z), **favorites** (one tap logs a whole meal), **barcode scan** (Open Food Facts), **AI from text or a photo** (via the Coach). Create, edit and delete your own foods. |
+| **Log** | Four ways to log: **quick pick** (search, Recent with your last quantity, all foods A–Z), **favorites** (one tap logs a whole meal), **barcode scan** (Open Food Facts), **AI from text or a photo** (via the Coach). Includes **20 Tunisian dishes** with light, normal and rich versions. Create, edit and delete your own foods. |
 | **History** | 7- or 30-day charts of calories and protein against target, averages, a day list. Open any day to see or edit it, or add food to a past day. |
-| **Coach** | Chat with a Gemini-powered coach. Describe or photograph a meal → it proposes an editable **log card** → nothing is logged until you tap **Log it**. One-tap *What should I eat?*, *Plan my day*, *Summarize today*. |
+| **Coach** | Chat with a Gemini-powered coach. Describe or photograph a meal → it proposes an editable **log card** → nothing is logged until you tap **Log it**. It asks one quick question when it matters (oil, bread, how much of the pot) and remembers your corrections. One-tap *What should I eat?*, *Plan my day*, *Summarize today*. |
 | **Settings** | Calorie and macro targets for training and rest days, AI key and model, **Reminders** (gym schedule, meal reminders, smart nudges), backup/restore/CSV export, app version |
 
 Also included: works **offline** (everything except the coach, barcode lookups and reminders), dark theme,
-Africa/Tunis time, and seed data on first launch (40 foods, a sample log for 1–6 Dec 2026, and 3 favorites).
+Africa/Tunis time, and seed data on first launch (40 foods, 20 Tunisian dishes, a sample log for 1–6 Dec 2026, and 3 favorites).
 
 ## Privacy
 
@@ -40,7 +40,7 @@ Africa/Tunis time, and seed data on first launch (40 foods, a sample log for 1�
 |---|---|---|
 | Foods, meal log, favorites, targets, history | Phone only (IndexedDB) | No (except what you choose to put in a backup file) |
 | Gemini API key | Phone only | Only to Google's Gemini API, with each coach request. Never in backups. |
-| Coach messages | Phone (chat history) | To Gemini when you use the Coach: your message/photo, targets, today's log, last 7 days' totals, food library. `store: false`, so Google keeps no conversation. On the free tier Google may use prompts to improve its products. |
+| Coach messages | Phone (chat history) | To Gemini when you use the Coach: your message/photo, targets, today's log, last 7 days' totals, food library, dishes you corrected. `store: false`, so Google keeps no conversation. On the free tier Google may use prompts to improve its products. |
 | Barcode | Phone | The barcode number goes to Open Food Facts for new products only |
 | Reminder schedule, gym routine, push address | Phone + **your own** Cloudflare Worker | Worker only |
 | Today's meal checkmarks (e.g. lunch ✓, protein ✗) | Phone + your Worker, **only if** *Skip reminders you don't need* is on | Worker only. No foods, no amounts. |
@@ -184,9 +184,16 @@ switch by hand. Skipped a session? Set the next split on the Reminders page and 
   looked up on Open Food Facts; check the per-100 g values, pick a serving (100 g, the product's serving, or any
   grams) and save. Not found or offline: type the label values; the barcode is still saved for next time. If the
   camera won't focus, type the number under the barcode.
+- **Tunisian dishes:** Log → **Tunisian dishes** (or search). Pick **Light**, **Normal** or **Rich** depending on the oil,
+  meat and plate size, and add bread if you had some. They're estimates: edit the food once (✎) to match your home
+  cooking, and all three versions follow.
 - **Coach:** describe a meal (*"2 eggs and a tabouna sandwich with tuna"*) or tap 📷 for a photo. Check the card: change
   the meal, tap an item to fix the portion or macros, tick *Also save new items to My foods* if you'll eat it again,
-  then **Log it**. **Undo** on the card removes what it logged. Follow-ups work (*"it was more like 200 g rice"*).
+  then **Log it**. **Undo** on the card removes what it logged. Follow-ups work (*"it was more like 200 g rice"*):
+  the new card replaces the old one, even if it was already logged. **It may ask one question** with tappable answers.
+  **Home cooking:** list what went into the pot and how much of it you ate (*"a quarter"*). **Memory:** fix a dish's macros
+  on a card and log it, and the coach starts from your numbers next time (Settings → AI coach → *What the coach
+  remembers*).
   **New chat** clears the history.
 - **Past days:** History → tap a day → edit entries, switch training/rest, or **Add food to <day>**.
 
@@ -199,7 +206,7 @@ every week.** Today shows a reminder after 7 days, and the Sunday reminder inclu
   The file is `gym-fuel-backup-YYYY-MM-DD.json`.
 - **Export meal log (CSV):** one row per item with kcal/protein/carbs/fat, for Excel or Google Sheets.
 - **Restore from backup…:** pick a file, check the summary, then confirm twice. It **replaces** everything on the phone.
-- Backups contain foods, entries, favorites, day types, targets and reminder settings. They never contain the Gemini key,
+- Backups contain foods, entries, favorites, day types, targets, reminder settings and what the coach remembers. They never contain the Gemini key,
   the Worker secret or the coach chat. A restore keeps the ones already on the phone, so on a new phone enter them
   again in Settings.
 
@@ -209,7 +216,7 @@ Gemini key, then Settings → Reminders → Save and check → Enable notificati
 ## Updating
 
 Every push to `main` redeploys the app. The installed app checks hourly and when opened, and shows **"A new version
-is available → Update"**. Settings → Version shows the running build (`1.0.0+<commit>`). The Worker is updated
+is available → Update"**. Settings → Version shows the running build (`1.1.0+<commit>`). The Worker is updated
 separately with `cd worker && npx wrangler deploy`.
 
 ## Troubleshooting
@@ -272,7 +279,8 @@ on WebCrypto, no libraries) · GitHub Actions + Pages.
 ```
 src/
   app/        App shell: routes, bottom tab bar (generated from app/tabs.tsx), update banner
-  db/         Dexie schema and types, seed data, settings, logging, backup, day types
+  db/         Dexie schema and types, seed data, Tunisian dishes, settings, logging, backup, day types
+  data/       Tunisian dish estimates and official Tunisian nutrition values
   features/   One folder per screen: today, log, favorites, entries, history, coach, barcode, settings, reminders
   ai/         AI provider interface, Gemini client, coach prompt/context, chat and log-card logic
   push/       Reminders: schedule logic (shared with the Worker), Worker client, background sync, notification text
@@ -294,6 +302,10 @@ pwa-assets.config.ts           Icon and iOS splash screen generation
   so they can't drift apart.
 - **Reminders use classic Web Push.** Apple's Declarative Web Push format was tried first, but iOS displayed those
   messages without waking the service worker, even with `mutable: true`, so the text couldn't be personalized.
+- **Tunisian dishes** (`src/data/tunisianDishes.ts`) were estimated by comparing several recipes per dish. Ingredient
+  values come mainly from the official Tunisian table: El Ati et al., *Table de composition des aliments tunisiens*,
+  INNTA/IRD, 2007 ([record](https://www.documentation.ird.fr/hor/fdi:010041597)). They're estimates, not lab values.
+  To add dishes, extend the list and raise `DISH_PACK` in `src/db/dishes.ts`.
 - **Dates** are computed in Africa/Tunis with `Intl`. Today rolls over at local midnight.
 
 ### v2 (workouts, body tracking)

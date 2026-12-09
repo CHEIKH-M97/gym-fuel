@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Eye, EyeOff, ExternalLink } from 'lucide-react'
-import { getSetting, setSetting } from '../../db/settings'
+import { Eye, EyeOff, ExternalLink, X } from 'lucide-react'
+import { getSetting, setSetting, useSetting } from '../../db/settings'
+import { forgetDish } from '../../db/dishMemory'
+import { fmtKcal, kcalOf } from '../../lib/macros'
 import { AiError, getProvider } from '../../ai'
 import { GEMINI_DEFAULT_MODEL, GEMINI_MODEL_SUGGESTIONS } from '../../ai/gemini'
 import { Card } from '../../components/Page'
@@ -49,7 +51,7 @@ function AiForm({ initialKey, initialModel }: { initialKey: string; initialModel
       </h2>
       <p className="mb-4 text-sm text-neutral-400">
         Your key is stored only on this phone and sent only to Google’s Gemini API. Coach messages include today’s log,
-        the last 7 days and your food library; nothing else leaves the phone.
+        the last 7 days, your food library and the dishes you corrected; nothing else leaves the phone.
       </p>
       <div className="space-y-3">
         <label className="block">
@@ -123,7 +125,38 @@ function AiForm({ initialKey, initialModel }: { initialKey: string; initialModel
         >
           Get a free key in Google AI Studio <ExternalLink size={14} aria-hidden />
         </a>
+        <Memory />
       </div>
     </Card>
+  )
+}
+
+/** Dishes the user corrected on a log card. The coach uses these numbers first. */
+function Memory() {
+  const memory = useSetting('dishMemory')
+  if (!memory.length) return null
+  return (
+    <details className="border-t border-white/5 pt-3">
+      <summary className="min-h-8 cursor-pointer text-sm font-medium">What the coach remembers · {memory.length}</summary>
+      <ul className="mt-1 divide-y divide-white/5">
+        {memory.map((m) => (
+          <li key={m.name} className="flex items-center gap-3 py-2 text-sm">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate">{m.name}</span>
+              <span className="block truncate text-xs text-neutral-500">
+                {m.servingLabel} · {fmtKcal(kcalOf(m))} kcal · {m.p} P · {m.c} C · {m.f} F
+              </span>
+            </span>
+            <button
+              onClick={() => forgetDish(m.name)}
+              aria-label={`Forget ${m.name}`}
+              className="grid h-11 w-11 shrink-0 place-items-center text-neutral-500"
+            >
+              <X size={18} />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </details>
   )
 }

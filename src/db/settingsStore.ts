@@ -1,6 +1,6 @@
 // Settings without React, so the service worker can read them too. Hooks live in settings.ts.
 import { db } from './schema'
-import type { Targets } from './types'
+import type { DishMemory, Targets } from './types'
 import { DEFAULT_PUSH_CONFIG, normalizeConfig, type PushConfig } from '../push/schedule.ts'
 import type { PushDiagnostics } from '../push/compose'
 
@@ -23,6 +23,10 @@ export const SETTING_DEFAULTS = {
   pushStatusSynced: '',
   /** Written by the service worker for each push it handles. */
   lastPush: null as PushDiagnostics | null,
+  /** Version of the built-in Tunisian dishes already added to the library. */
+  dishPack: 0,
+  /** Dishes whose numbers the user corrected; the coach uses these first. */
+  dishMemory: [] as DishMemory[],
   /** Epoch ms of the last JSON export, 0 = never. */
   lastBackupAt: 0,
   /** Epoch ms until which the "back up your data" banner stays hidden. */

@@ -1,4 +1,4 @@
-import { MEALS, type Food, type LogProposal, type MealType, type ProposalItem } from '../db/types'
+import { MEALS, type ChatQuestion, type Food, type LogProposal, type MealType, type ProposalItem } from '../db/types'
 import type { ToolCall, ToolDef } from './types'
 
 const num = (description: string) => ({ type: 'number', description })
@@ -14,6 +14,10 @@ export const PROPOSE_LOG: ToolDef = {
     properties: {
       meal: { type: 'string', enum: [...MEALS], description: 'Which meal of the day this is.' },
       date: { type: 'string', description: 'YYYY-MM-DD. Omit for today.' },
+      replaces_last_card: {
+        type: 'boolean',
+        description: 'true when this card corrects the previous card (the user answered a question or fixed a detail). Include the whole meal again.',
+      },
       items: {
         type: 'array',
         description: 'One entry per food on the plate.',
@@ -39,7 +43,32 @@ export const PROPOSE_LOG: ToolDef = {
   },
 }
 
-export const COACH_TOOLS: ToolDef[] = [PROPOSE_LOG]
+/** One tappable question, for details a photo or a short message can't show. */
+export const ASK_QUESTION: ToolDef = {
+  name: 'ask_question',
+  description:
+    'Ask the user ONE short question with tappable answers. Use it after propose_log, only when a missing detail ' +
+    '(oil, bread, share of the pot, homemade or restaurant) could change the meal by more than about 150 kcal.',
+  parameters: {
+    type: 'object',
+    properties: {
+      question: { type: 'string', description: 'The question, one short sentence.' },
+      options: { type: 'array', items: { type: 'string' }, description: '2 to 4 short answers, e.g. "A little oil".' },
+    },
+    required: ['question', 'options'],
+  },
+}
+
+export const COACH_TOOLS: ToolDef[] = [PROPOSE_LOG, ASK_QUESTION]
+
+export function questionFromCall(call: ToolCall): ChatQuestion | null {
+  const text = String(call.args.question ?? '').trim().slice(0, 160)
+  const options = (Array.isArray(call.args.options) ? call.args.options : [])
+    .map((o) => String(o).trim().slice(0, 40))
+    .filter(Boolean)
+    .slice(0, 4)
+  return text && options.length >= 2 ? { text, options } : null
+}
 
 const round1 = (n: number) => Math.round(n * 10) / 10
 
@@ -62,18 +91,30 @@ export function proposalFromCall(call: ToolCall, foodsById: Map<number, Food>, t
     const qty = clampNum(it.qty, 50) || 1
     const food = typeof it.food_id === 'number' || typeof it.food_id === 'string' ? foodsById.get(Number(it.food_id)) : undefined
     if (food) {
-      return [{ name: food.name, foodId: food.id, servingLabel: food.servingLabel, qty, p: food.p, c: food.c, f: food.f }]
+      return [
+        {
+          name: food.name,
+          foodId: food.id,
+          servingLabel: food.servingLabel,
+          qty,
+          p: food.p,
+          c: food.c,
+          f: food.f,
+          ...(food.kcal !== undefined ? { kcal: food.kcal } : {}),
+          ai: { p: food.p, c: food.c, f: food.f },
+        },
+      ]
     }
     const name = String(it.name ?? '').trim().slice(0, 80)
     if (!name) return []
+    const macros = { p: clampNum(it.protein_g, 300), c: clampNum(it.carbs_g, 500), f: clampNum(it.fat_g, 300) }
     return [
       {
         name,
         servingLabel: String(it.serving_label ?? '1 serving').trim().slice(0, 60) || '1 serving',
         qty,
-        p: clampNum(it.protein_g, 300),
-        c: clampNum(it.carbs_g, 500),
-        f: clampNum(it.fat_g, 300),
+        ...macros,
+        ai: macros,
       },
     ]
   })

@@ -27,6 +27,14 @@ export async function logFood(food: Food, qty: number, meal: MealType, date: str
   return [id as number]
 }
 
+/** Log bread eaten with a dish, in half baguettes. Uses the library's baguette when there is one. */
+export async function logBread(halves: number, meal: MealType, date: string): Promise<number[]> {
+  const food = await db.foods.where('name').equals('White baguette').first()
+  // Official Tunisian values for 125 g, if the user removed the baguette from the library.
+  const bread = food ?? { name: 'White baguette', servingLabel: '1/2 baguette', p: 11, c: 65, f: 4, source: 'seed', createdAt: 0, updatedAt: 0 }
+  return logFood(bread, halves, meal, date)
+}
+
 /** Log every item of a favorite. Foods deleted since are skipped. */
 export async function logTemplate(t: MealTemplate, meal: MealType, date: string): Promise<number[]> {
   const foods = await db.foods.bulkGet(t.items.map((i) => i.foodId))

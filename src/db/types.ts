@@ -32,6 +32,8 @@ export interface Food extends Macros {
   gramsPerServing?: number
   source: FoodSource
   barcode?: string
+  /** Set for the built-in Tunisian dishes (data/tunisianDishes.ts). */
+  dishId?: string
   createdAt: number
   updatedAt: number
 }
@@ -113,6 +115,26 @@ export interface ProposalItem {
   p: number
   c: number
   f: number
+  /** Explicit kcal per serving (barcode foods); otherwise 4P + 4C + 9F. */
+  kcal?: number
+  /** The coach's original numbers, kept to notice when the user corrects them. */
+  ai?: { p: number; c: number; f: number }
+}
+
+/** A dish whose numbers the user corrected on a log card. */
+export interface DishMemory {
+  name: string
+  servingLabel: string
+  p: number
+  c: number
+  f: number
+  at: number
+}
+
+/** A quick question from the coach with tappable answers. */
+export interface ChatQuestion {
+  text: string
+  options: string[]
 }
 
 /** An editable "log this?" card the AI put in the chat. Nothing is logged until the user confirms. */
@@ -125,6 +147,10 @@ export interface LogProposal {
   status: 'pending' | 'logged' | 'dismissed'
   /** Entries created when the card was confirmed (for undo). */
   entryIds?: number[]
+  /** A newer card corrects this one. */
+  replaced?: boolean
+  /** An already-logged card this one corrects: confirming removes that card's entries first. */
+  replaces?: { messageId: number; callId: string }
 }
 
 export interface ChatMessage {
@@ -134,6 +160,7 @@ export interface ChatMessage {
   /** User photo, already resized: a JPEG data URL. */
   image?: string
   proposals?: LogProposal[]
+  question?: ChatQuestion
   /** "provider:model" that produced an assistant message, and its native transcript (replayed to the same model only). */
   provider?: string
   raw?: unknown[]

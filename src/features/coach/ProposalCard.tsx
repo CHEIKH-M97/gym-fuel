@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Check, ChevronRight, Sparkles } from 'lucide-react'
 import { MEALS, MEAL_LABELS, type LogProposal, type MealType, type ProposalItem } from '../../db/types'
 import { confirmProposal, setProposal, undoProposal } from '../../ai/chat'
+import { wasCorrected } from '../../db/dishMemory'
 import { kcalOf, fmtG, fmtKcal, type Totals } from '../../lib/macros'
 import { prettyDate } from '../../lib/dates'
 import MacroLine from '../../components/MacroLine'
@@ -31,6 +32,7 @@ export default function ProposalCard({ messageId, proposal, today }: Props) {
   const [saveToLibrary, setSaveToLibrary] = useState(false)
   const [busy, setBusy] = useState(false)
   const pending = proposal.status === 'pending'
+  const corrected = proposal.items.filter(wasCorrected).map((i) => i.name)
   const hasNewItems = proposal.items.some((i) => i.foodId === undefined)
   const when = proposal.date === today ? 'today' : prettyDate(proposal.date)
 
@@ -47,9 +49,11 @@ export default function ProposalCard({ messageId, proposal, today }: Props) {
   if (proposal.status === 'dismissed') {
     return (
       <div className="flex items-center justify-between rounded-2xl bg-neutral-900/60 px-4 py-3 text-sm text-neutral-500 ring-1 ring-white/5">
-        <span>Discarded: {proposal.items.map((i) => i.name).join(', ')}</span>
-        <button onClick={() => update({ status: 'pending' })} className="font-semibold text-neutral-300">
-          Undo
+        <span>
+          {proposal.replaced ? 'Replaced by a newer card' : 'Discarded'}: {proposal.items.map((i) => i.name).join(', ')}
+        </span>
+        <button onClick={() => update({ status: 'pending', replaced: undefined })} className="shrink-0 pl-3 font-semibold text-neutral-300">
+          {proposal.replaced ? 'Restore' : 'Undo'}
         </button>
       </div>
     )
@@ -118,6 +122,15 @@ export default function ProposalCard({ messageId, proposal, today }: Props) {
 
       <MacroLine totals={sum(proposal.items)} />
 
+      {pending && proposal.replaces && (
+        <p className="mt-3 text-sm text-amber-300">This replaces the meal you already logged from the earlier card.</p>
+      )}
+      {corrected.length > 0 && (
+        <p className="mt-3 text-sm text-neutral-400">
+          {pending ? 'The coach will remember' : 'Remembered'} your numbers for {corrected.join(', ')}.
+        </p>
+      )}
+
       {pending ? (
         <>
           {hasNewItems && (
@@ -144,7 +157,7 @@ export default function ProposalCard({ messageId, proposal, today }: Props) {
               disabled={busy || !proposal.items.length}
               className="h-11 flex-1 rounded-xl bg-lime-400 font-semibold text-neutral-950 active:bg-lime-300 disabled:opacity-40"
             >
-              Log it
+              {proposal.replaces ? 'Update log' : 'Log it'}
             </button>
           </div>
         </>

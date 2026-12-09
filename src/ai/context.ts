@@ -1,6 +1,8 @@
 import { db } from '../db/schema'
 import { getSetting } from '../db/settings'
 import { dayTypeFor } from '../db/days'
+import { dishOf } from '../db/dishes'
+import { TUNISIAN_FOODS } from '../data/tunisianFoods'
 import { MEALS, MEAL_LABELS, type Entry, type Food } from '../db/types'
 import { addDays, prettyDate, TIME_ZONE } from '../lib/dates'
 import { entryTotals, fmtG, fmtKcal, kcalOf, sumEntries, type Totals } from '../lib/macros'
@@ -30,16 +32,29 @@ Logging
 - Photos: name each component, estimate portions from visual cues (plate size, cutlery, packaging) and state your main assumption in one short line. If the photo isn't food or is too unclear, ask instead of guessing.
 - Pick the meal from what the user says, else from the time of day. Set date only for a day other than today.
 - Questions about food that don't involve eating it ("is lablabi good post-gym?") get an answer, not a log card.
-- The entries listed under "Today so far" are already logged; don't log them again.`
+- The entries listed under "Today so far" are already logged; don't log them again.
+
+Tunisian dishes
+- The library has common Tunisian dishes in a normal version. "Dish versions" below gives a light and a rich version of each.
+- If the meal looks normal, use the dish's food_id. If it's clearly lighter or richer (oil, fat, meat, plate size), don't use food_id: give your own numbers between normal and that version, keep the dish's name, and say why in a few words.
+- Bread isn't included in dishes marked "bread extra". If they ate bread, add it as its own item.
+- The user's own corrections (listed below, if any) beat every other number for that dish.
+
+Accuracy
+- Hidden oil is the most common mistake: 1 tablespoon = 13.5 g = 120 kcal, and fried food soaks it up. Always count it.
+- Show a card with your best estimate first. Then, if ONE missing detail could change the meal by more than about 150 kcal and you don't know it (oil or frying, bread, share of the pot, homemade or restaurant), call ask_question. At most one question per meal, and none for simple or packaged food.
+- When the user answers or corrects something about the last card, call propose_log again for the whole meal with replaces_last_card true. If their answer changes nothing, just say so.
+- Home cooking: when they list what went into a pot, add up the whole pot with the official values below, then take the share they ate. If they didn't say, ask "How much of the pot did you eat?". Log one item with a serving_label like "1/4 of the pot".`
 
 const fmtTotals = (t: Totals) => `${fmtKcal(t.kcal)} kcal, P ${fmtG(t.p)} g, C ${fmtG(t.c)} g, F ${fmtG(t.f)} g`
 
 /** System instruction: fixed coaching rules + a fresh snapshot of the user's data. */
 export async function buildCoachSystem(today: string, now = new Date()): Promise<string> {
   const weekStart = addDays(today, -7)
-  const [targets, pushConfig, dayRows, todayEntries, weekEntries, foods] = await Promise.all([
+  const [targets, pushConfig, memory, dayRows, todayEntries, weekEntries, foods] = await Promise.all([
     getSetting('targets'),
     getSetting('pushConfig'),
+    getSetting('dishMemory'),
     db.days.where('date').between(weekStart, today, true, true).toArray(),
     db.entries.where('date').equals(today).toArray(),
     db.entries.where('date').between(weekStart, today, true, false).toArray(),
@@ -79,8 +94,24 @@ export async function buildCoachSystem(today: string, now = new Date()): Promise
   lines.push('')
   lines.push('## Food library (id | name | serving | kcal | P | C | F, per serving)')
   for (const f of foods) lines.push(foodLine(f))
+  lines.push('')
+  lines.push('## Dish versions (food_id | light kcal P/C/F | rich kcal P/C/F)')
+  for (const f of foods) {
+    const d = dishOf(f)
+    if (d) lines.push(`${f.id} | ${version(d.light)} | ${version(d.rich)}${d.bread ? ' | bread extra' : ''}`)
+  }
+  lines.push('')
+  lines.push('## Official Tunisian values per 100 g (food | kcal | P | C | F)')
+  for (const row of TUNISIAN_FOODS) lines.push(row.join(' | '))
+  if (memory.length) {
+    lines.push('')
+    lines.push("## The user's own corrections (use these first; per serving)")
+    for (const m of memory) lines.push(`${m.name} | ${m.servingLabel} | ${version(m)}`)
+  }
   return lines.join('\n')
 }
+
+const version = (m: { p: number; c: number; f: number }) => `${fmtKcal(kcalOf(m))} kcal ${m.p}/${m.c}/${m.f}`
 
 const fmtTarget = (t: { kcal: number; p: number; c: number; f: number }) => `${t.kcal} kcal, P ${t.p} g, C ${t.c} g, F ${t.f} g`
 

@@ -1,12 +1,13 @@
 import { db } from '../db/schema'
 import { saveFood } from '../db/logging'
-import type { ChatMessage, Entry, LogProposal } from '../db/types'
+import { rememberCorrections } from '../db/dishMemory'
+import type { ChatMessage, ChatQuestion, Entry, LogProposal } from '../db/types'
 import { tunisHour } from '../lib/dates'
 import { kcalOf } from '../lib/macros'
 import { mealForHour } from '../lib/meals'
 import { buildCoachSystem } from './context'
 import { getProvider } from './index'
-import { COACH_TOOLS, PROPOSE_LOG, proposalFromCall } from './tools'
+import { ASK_QUESTION, COACH_TOOLS, PROPOSE_LOG, proposalFromCall, questionFromCall } from './tools'
 
 /** Messages sent as context: enough for follow-ups, small enough to stay fast and cheap. */
 const HISTORY_LIMIT = 20
@@ -31,6 +32,8 @@ export async function runAssistant(today: string, signal?: AbortSignal): Promise
   const [system, foods] = await Promise.all([buildCoachSystem(today), db.foods.toArray()])
   const foodsById = new Map(foods.map((f) => [f.id!, f]))
   const proposals: LogProposal[] = []
+  let question: ChatQuestion | undefined
+  let corrects = false
 
   const { text, raw } = await provider.runTurn({
     system,
@@ -38,22 +41,49 @@ export async function runAssistant(today: string, signal?: AbortSignal): Promise
     tools: COACH_TOOLS,
     signal,
     onToolCall: async (call) => {
+      if (call.name === ASK_QUESTION.name) {
+        question = questionFromCall(call) ?? undefined
+        return question
+          ? { status: 'shown_to_user', note: 'Wait for the answer. Do not repeat the question in your text.' }
+          : { error: 'Needs a question and 2 to 4 options.' }
+      }
       if (call.name !== PROPOSE_LOG.name) return { error: `Unknown tool ${call.name}` }
       const p = proposalFromCall(call, foodsById, today, mealForHour(tunisHour()))
       if (!p.items.length) return { error: 'No valid items. Each item needs a name and macros.' }
       proposals.push(p)
+      if (call.args.replaces_last_card === true) corrects = true
       return { status: 'shown_to_user', note: 'The user will review, edit and confirm the card. It is not logged yet.' }
     },
   })
 
+  if (corrects) await supersedeLastCard(history, proposals)
+
   await db.chat.add({
     role: 'assistant',
-    text: text || (proposals.length ? '' : 'I didn’t get a reply from the model. Try rephrasing.'),
+    text: text || (proposals.length || question ? '' : 'I didn’t get a reply from the model. Try rephrasing.'),
     proposals: proposals.length ? proposals : undefined,
+    question,
     provider: `${provider.id}:${provider.model}`,
     raw,
     createdAt: Date.now(),
   })
+}
+
+/**
+ * The new card corrects an earlier one. If that card is still waiting, it's put away; if it was already logged,
+ * confirming the new card replaces what it logged, so the meal is never counted twice.
+ */
+async function supersedeLastCard(history: ChatMessage[], proposals: LogProposal[]): Promise<void> {
+  for (const seen of [...history].reverse()) {
+    if (!seen.proposals?.length) continue
+    // Read it again: the user may have tapped Log while the model was thinking.
+    const message = await db.chat.get(seen.id!)
+    const card = message?.proposals?.findLast((p) => p.status !== 'dismissed')
+    if (!card) return
+    if (card.status === 'pending') await updateProposal(seen.id!, card.callId, { status: 'dismissed', replaced: true })
+    else proposals[0].replaces = { messageId: seen.id!, callId: card.callId }
+    return
+  }
 }
 
 async function updateProposal(messageId: number, callId: string, patch: Partial<LogProposal>): Promise<void> {
@@ -67,7 +97,16 @@ async function updateProposal(messageId: number, callId: string, patch: Partial<
 
 /** Log a confirmed card. Optionally saves its estimated items to the food library first. */
 export async function confirmProposal(messageId: number, proposal: LogProposal, saveToLibrary: boolean): Promise<void> {
-  await db.transaction('rw', db.entries, db.foods, db.chat, async () => {
+  await db.transaction('rw', db.entries, db.foods, db.chat, db.settings, async () => {
+    if (proposal.replaces) {
+      const { messageId: oldId, callId } = proposal.replaces
+      const old = (await db.chat.get(oldId))?.proposals?.find((p) => p.callId === callId)
+      if (old?.status === 'logged') {
+        await db.entries.bulkDelete(old.entryIds ?? [])
+        await updateProposal(oldId, callId, { status: 'dismissed', replaced: true, entryIds: undefined })
+      }
+    }
+    await rememberCorrections(proposal.items)
     const now = Date.now()
     const entries: Entry[] = []
     for (const [i, item] of proposal.items.entries()) {

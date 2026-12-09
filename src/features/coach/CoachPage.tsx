@@ -105,7 +105,11 @@ export default function CoachPage() {
       <ol className="space-y-4">
         {messages.map((m) => (
           <li key={m.id}>
-            <Message message={m} today={today} />
+            <Message
+              message={m}
+              today={today}
+              onAnswer={m === last && !busy && online ? (answer) => void send(answer) : undefined}
+            />
           </li>
         ))}
         {busy && (
@@ -166,7 +170,8 @@ export default function CoachPage() {
   )
 }
 
-function Message({ message: m, today }: { message: ChatMessage; today: string }) {
+/** `onAnswer` is set only on the newest message, so old questions can't be answered twice. */
+function Message({ message: m, today, onAnswer }: { message: ChatMessage; today: string; onAnswer?: (text: string) => void }) {
   if (m.role === 'user') {
     return (
       <div className="ml-10 flex flex-col items-end gap-2">
@@ -183,6 +188,24 @@ function Message({ message: m, today }: { message: ChatMessage; today: string })
         </div>
       )}
       {m.proposals?.map((p) => <ProposalCard key={p.callId} messageId={m.id!} proposal={p} today={today} />)}
+      {m.question && (
+        <div>
+          <p className="mb-2 font-medium text-neutral-200">{m.question.text}</p>
+          {onAnswer && (
+            <div className="flex flex-wrap gap-2">
+              {m.question.options.map((o) => (
+                <button
+                  key={o}
+                  onClick={() => onAnswer(o)}
+                  className="min-h-11 rounded-full bg-neutral-900 px-4 text-sm font-medium text-lime-300 ring-1 ring-lime-400/40 active:bg-neutral-800"
+                >
+                  {o}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   )
 }
@@ -194,6 +217,7 @@ function Intro() {
       <ul className="list-disc space-y-1 pl-5 text-sm text-neutral-400">
         <li>Tell it what you ate (“2 eggs and a tabouna sandwich with tuna”) or send a photo of your plate. It estimates the macros and shows a card you can edit before logging.</li>
         <li>Ask what to eat next, for a plan for the rest of the day, or for a summary tonight.</li>
+        <li>Correct a dish once and it starts from your numbers next time.</li>
         <li>It sees today’s log, the last 7 days, your targets and your food library.</li>
       </ul>
     </Card>
