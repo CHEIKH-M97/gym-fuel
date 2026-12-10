@@ -1,46 +1,44 @@
+import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './schema'
-import { EXERCISES } from '../data/exercises'
+import type { ExerciseGif } from './types'
+import { readZip } from '../lib/zip'
 
-// The user's own exercise GIFs. They are picked from files on the phone and stay in this phone's database:
-// never uploaded, never part of the app or of backups.
+// The user's own exercise GIFs, by exercise number. They are picked from files on the phone and stay in this
+// phone's database: never uploaded, never part of the app or of backups.
+
+/** Exercise number → when its GIF was saved. */
+export type SavedGifs = Map<string, number>
 
 const MAX_BYTES = 5_000_000
+/** GIFs written to the database at a time. */
+const BATCH = 25
 
-/** Object URLs by "id|addedAt", so each GIF is read from the database once. */
-const urls = new Map<string, string>()
-
-/** Exercise id → image URL. undefined while loading. */
-export function useGifs(): Map<string, string> | undefined {
-  return useLiveQuery(async () => {
-    const keys = (await db.gifs.orderBy('[id+addedAt]').keys()) as unknown as [string, number][]
-    const result = new Map<string, string>()
-    for (const [id, addedAt] of keys) {
-      const key = `${id}|${addedAt}`
-      let url = urls.get(key)
-      if (!url) {
-        const row = await db.gifs.get(id)
-        if (!row) continue
-        url = URL.createObjectURL(new Blob([row.data], { type: row.type }))
-        urls.set(key, url)
-      }
-      result.set(id, url)
-    }
-    return result
-  })
+/** Which exercises have a GIF (without loading the GIFs). undefined while loading. */
+export function useSavedGifs(): SavedGifs | undefined {
+  return useLiveQuery(async () => new Map((await db.gifs.orderBy('[id+addedAt]').keys()) as unknown as [string, number][]))
 }
 
-const slug = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-
-/** Which exercise a file is for: by its number ("0025-abc.gif"), or by name ("bench-press.gif"). */
-function exerciseForFile(name: string): string | undefined {
-  const number = /^(\d{4})(?!\d)/.exec(name)?.[1]
-  const base = slug(name.replace(/\.[a-z0-9]+$/i, ''))
-  return EXERCISES.find((e) => (number && e.gif === number) || base === e.id || base === slug(e.name))?.id
+/** Image URL of one GIF, kept in memory only while `wanted`. */
+export function useGifUrl(number: string, savedAt: number | undefined, wanted = true): string | undefined {
+  const [url, setUrl] = useState<string>()
+  const active = wanted && savedAt !== undefined
+  useEffect(() => {
+    if (!active) return
+    let cancelled = false
+    let created: string | undefined
+    void db.gifs.get(number).then((row) => {
+      if (cancelled || !row) return
+      created = URL.createObjectURL(new Blob([row.data], { type: row.type }))
+      setUrl(created)
+    })
+    return () => {
+      cancelled = true
+      if (created) URL.revokeObjectURL(created)
+      setUrl(undefined)
+    }
+  }, [number, savedAt, active])
+  return active ? url : undefined
 }
 
 /** The real type, from the file's first bytes. null = not a GIF or WebP (e.g. turned into a still JPEG on the way). */
@@ -53,40 +51,81 @@ function imageType(data: ArrayBuffer): string | null {
 
 export interface AddGifsResult {
   added: number
-  /** Readable reasons, one per file that wasn't added. */
+  /** Readable reasons for files that weren't added. */
   problems: string[]
 }
 
-/** Save GIF files. With `exerciseId`, the file is for that exercise whatever its name. */
-export async function addGifs(files: File[], exerciseId?: string): Promise<AddGifsResult> {
+interface Source {
+  name: string
+  size: number
+  read: () => Promise<ArrayBuffer>
+}
+
+/**
+ * Save GIF files, or ZIPs containing them. With `number`, the file is for that exercise whatever its name;
+ * otherwise files are matched by the four digits their name starts with.
+ */
+export async function addGifs(files: File[], number?: string, onProgress?: (done: number, total: number) => void): Promise<AddGifsResult> {
   const result: AddGifsResult = { added: 0, problems: [] }
   // Ask iOS to keep the app's storage; it's fine if it refuses.
   await navigator.storage?.persist?.().catch(() => false)
+
+  const { gifNumbers } = await import('../data/library')
+  const numberOf = (name: string) => {
+    const digits = /^(\d{4})(?!\d)/.exec(name)?.[1]
+    return number ?? (digits && gifNumbers.has(digits) ? digits : undefined)
+  }
+
+  const sources: Source[] = []
   for (const file of files) {
-    const id = exerciseId ?? exerciseForFile(file.name)
-    if (!id) {
-      result.problems.push(`${file.name}: no exercise matches this name.`)
-      continue
-    }
-    if (file.size > MAX_BYTES) {
-      result.problems.push(`${file.name}: larger than 5 MB.`)
-      continue
-    }
+    if (/\.zip$/i.test(file.name)) {
+      try {
+        // A ZIP can hold anything: take the GIFs that match and ignore the rest.
+        const found = (await readZip(file)).filter((e) => /\.(?:gif|webp)$/i.test(e.name) && numberOf(e.name))
+        if (!found.length) result.problems.push(`${file.name}: no exercise GIFs inside.`)
+        sources.push(...found)
+      } catch {
+        result.problems.push(`${file.name}: couldn’t be opened.`)
+      }
+    } else if (numberOf(file.name)) sources.push({ name: file.name, size: file.size, read: () => file.arrayBuffer() })
+    else result.problems.push(`${file.name}: no exercise matches this name.`)
+  }
+
+  let batch: ExerciseGif[] = []
+  const save = async () => {
+    await db.gifs.bulkPut(batch)
+    result.added += batch.length
+    batch = []
+  }
+  onProgress?.(0, sources.length)
+  for (const [i, s] of sources.entries()) {
     try {
-      const data = await file.arrayBuffer()
-      const type = imageType(data)
-      if (!type) {
-        result.problems.push(`${file.name}: not an animated GIF.`)
+      if (s.size > MAX_BYTES) {
+        result.problems.push(`${s.name}: larger than 5 MB.`)
         continue
       }
-      await db.gifs.put({ id, data, type, addedAt: Date.now() })
-      result.added++
+      const data = await s.read()
+      const type = imageType(data)
+      if (!type) {
+        result.problems.push(`${s.name}: not an animated GIF.`)
+        continue
+      }
+      batch.push({ id: numberOf(s.name)!, data, type, addedAt: Date.now() })
+      if (batch.length >= BATCH || i === sources.length - 1) await save()
     } catch (e) {
-      result.problems.push(`${file.name}: couldn’t be saved${(e as Error).name === 'QuotaExceededError' ? ' (storage is full)' : ''}.`)
+      if (/quota/i.test(`${(e as Error).name} ${(e as Error).message}`)) {
+        result.problems.push('Your phone’s storage for this app is full.')
+        return result
+      }
+      batch = []
+      result.problems.push(`${s.name}: couldn’t be saved.`)
+    } finally {
+      onProgress?.(i + 1, sources.length)
     }
   }
+  if (batch.length) await save()
   return result
 }
 
-export const removeGif = (id: string) => db.gifs.delete(id)
+export const removeGif = (number: string) => db.gifs.delete(number)
 export const removeAllGifs = () => db.gifs.clear()

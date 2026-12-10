@@ -1,0 +1,96 @@
+import type { GymDay, Muscle } from './exercises'
+
+/** Extra guidance for a hand-picked exercise from the big library. Its steps come from the library. */
+export interface Pick {
+  name: string
+  /** Only when they differ from the library's category. */
+  muscle?: Muscle
+  day?: GymDay
+  primary?: string[]
+  /** Shown before everything else in its muscle. */
+  first?: boolean
+  reps: string
+  purpose: string
+  feel: string
+  /** [mistake, fix] */
+  mistakes: [string, string][]
+  safety?: string
+}
+
+/** By exercise number. Within a muscle, they're shown in this order, after the ones in exercises.ts (unless `first`). */
+export const PICKS = new Map<string, Pick>([
+  // Chest
+  ['0289', { name: 'Dumbbell bench press', reps: '8–12', purpose: 'Like the barbell version, with a deeper stretch and each side working alone. Great when the bench press station is taken.', feel: 'Your whole chest, with a stretch at the bottom.', mistakes: [['Elbows straight out to the sides', 'Tuck them to about 45 to 70°.'], ['Stopping high', 'Lower until you feel your chest stretch.']] }],
+  ['0047', { name: 'Incline barbell press', reps: '6–10', purpose: 'The heavy option for your upper chest. Good as a first or second exercise on push day.', feel: 'High on your chest and the front of your shoulders.', mistakes: [['Bench too steep', 'Use about 30°.'], ['Bar landing on your belly', 'Lower it to your upper chest.']], safety: 'For heavy sets, use safety bars or a spotter.' }],
+  ['0577', { name: 'Machine chest press', reps: '8–12', purpose: 'A safe way to push your chest hard. No balancing, so you can go close to failure without a spotter.', feel: 'Your chest, then your triceps.', mistakes: [['Seat too low or high', 'Handles should line up with mid-chest.'], ['Shoulders rolling forward', 'Keep your shoulder blades against the pad.']] }],
+  ['0596', { name: 'Pec deck (machine fly)', reps: '10–15', purpose: 'Works the chest on its own, without tired triceps stopping you. A good finisher after presses.', feel: 'A squeeze in the middle of your chest.', mistakes: [['Arms bending and straightening', 'Keep the same small elbow bend.'], ['Letting the weight slam', 'Open slowly until you feel a stretch.']] }],
+  ['0155', { name: 'Cable crossover', reps: '10–15', purpose: 'Keeps your chest working through the whole squeeze, which dumbbells can’t do.', feel: 'The inner part of your chest as your hands meet.', mistakes: [['Turning it into a press', 'Hug a big tree instead.'], ['Too heavy, body swinging', 'Go lighter and stay still.']] }],
+  ['0308', { name: 'Dumbbell fly', reps: '10–15', purpose: 'Stretches the chest under load. Use light weights: it’s about the stretch, not the number.', feel: 'A stretch across your chest at the bottom.', mistakes: [['Straight arms', 'Keep a soft bend in your elbows.'], ['Going too deep', 'Stop at chest level.']] }],
+  ['0662', { name: 'Push-up', reps: '10–20', purpose: 'Chest, shoulders and triceps with no equipment. Perfect at home or as a warm-up.', feel: 'Your chest and the back of your arms.', mistakes: [['Hips sagging', 'Squeeze your abs and glutes.'], ['Elbows straight out', 'Keep them at about 45°.']] }],
+  ['0251', { name: 'Chest dip', reps: '6–12', purpose: 'A tough bodyweight lift for your lower chest and triceps. Lean forward to put it on the chest.', feel: 'Your lower chest and triceps.', mistakes: [['Staying upright', 'Lean forward for chest.'], ['Dropping too low', 'Stop when your upper arms are level with the floor.']], safety: 'Skip it if it hurts the front of your shoulder.' }],
+
+  // Back
+  ['0652', { name: 'Pull-up', first: true, reps: '5–10', purpose: 'The best bodyweight exercise for a wide back. If you can’t do 5 yet, use the assisted machine.', feel: 'The sides of your back, then your biceps.', mistakes: [['Swinging your legs', 'Cross your feet and stay still.'], ['Half reps', 'Start from straight arms, chin over the bar.']] }],
+  ['0017', { name: 'Assisted pull-up', reps: '8–12', purpose: 'The machine carries part of your weight while you learn pull-ups. Use less help as you get stronger.', feel: 'The sides of your back.', mistakes: [['Too much help', 'The last reps should be hard.'], ['Pulling with your arms only', 'Drive your elbows down.']] }],
+  ['0027', { name: 'Barbell row', reps: '6–10', purpose: 'The heavy builder for a thick back. It also makes your lower back and grip strong.', feel: 'The middle of your back.', mistakes: [['Rounding your back', 'Chest up, back flat, lower the weight.'], ['Standing up as you pull', 'Keep your torso at the same angle.']], safety: 'If your lower back gets tired first, use a machine row instead.' }],
+  ['0292', { name: 'One-arm dumbbell row', reps: '8–12', purpose: 'Rows with your body supported, so your lower back rests. Fixes a weaker side.', feel: 'The side of your back, under your arm.', mistakes: [['Twisting your body', 'Keep your shoulders level.'], ['Pulling to your chest', 'Pull to your hip.']] }],
+  ['0606', { name: 'T-bar row (machine)', reps: '8–12', purpose: 'A heavy row that’s easier to keep steady than the barbell version.', feel: 'Between your shoulder blades.', mistakes: [['Jerking the weight', 'Pull smoothly and pause.'], ['Shrugging', 'Pull your elbows back, not up.']] }],
+  ['1350', { name: 'Machine row', reps: '8–12', purpose: 'All back, no balance needed. A good choice when your lower back is tired.', feel: 'Between your shoulder blades.', mistakes: [['Chest leaving the pad', 'Go lighter.'], ['Rushing the return', 'Take 2 seconds and reach forward.']] }],
+  ['0238', { name: 'Straight-arm pulldown', reps: '10–15', purpose: 'Trains your lats without your biceps helping. Good to learn how your lats feel.', feel: 'The sides of your back.', mistakes: [['Bending your elbows', 'Lock a slight bend and keep it.'], ['Rocking your body', 'Only your arms move.']] }],
+  ['0032', { name: 'Deadlift', primary: ['Back', 'Glutes', 'Hamstrings'], muscle: 'back', day: 'pull', reps: '3–6', purpose: 'Builds strength everywhere: back, glutes, hamstrings and grip. Very tiring, so one or two hard sets is plenty.', feel: 'Your whole back side, not a pinch in your lower back.', mistakes: [['Rounding your lower back', 'Chest up, tighten your abs before you pull.'], ['Bar far from your legs', 'Keep it touching your shins and thighs.'], ['Jerking the bar', 'Squeeze it off the floor.']], safety: 'Learn it light first, ideally with someone checking your back.' }],
+  ['0489', { name: 'Back extension', reps: '10–15', purpose: 'Strengthens your lower back and glutes, which protects you in squats and deadlifts.', feel: 'Your glutes and lower back.', mistakes: [['Bending far backward', 'Stop when your body is straight.'], ['Swinging', 'Go slowly.']] }],
+  ['0406', { name: 'Dumbbell shrug', reps: '10–15', purpose: 'Builds the traps, between your neck and shoulders.', feel: 'The top of your shoulders, beside your neck.', mistakes: [['Rolling your shoulders', 'Straight up, straight down.'], ['Bending your elbows', 'Arms hang like ropes.']] }],
+
+  // Shoulders
+  ['0603', { name: 'Machine shoulder press', reps: '8–12', purpose: 'Heavy shoulder work without balancing dumbbells. Easy to push hard safely.', feel: 'The front and sides of your shoulders.', mistakes: [['Lower back arching off the pad', 'Tighten your abs and lower the weight.'], ['Elbows behind you', 'Raise the seat.']] }],
+  ['0178', { name: 'Cable lateral raise', reps: '12–20', purpose: 'Lateral raises with steady tension, even at the bottom where dumbbells feel like nothing.', feel: 'The outside of your shoulder.', mistakes: [['Leaning away', 'Stand tall.'], ['Going above shoulder height', 'Stop at shoulder level.']] }],
+  ['0602', { name: 'Reverse pec deck', day: 'pull', reps: '12–20', purpose: 'Trains the back of your shoulders, which most people forget. Balances all the pressing.', feel: 'The back of your shoulders.', mistakes: [['Squeezing your shoulder blades hard', 'Reach out wide instead.'], ['Too heavy', 'Pick a weight you can control.']] }],
+  ['0203', { name: 'Rope rear-delt row', day: 'pull', reps: '12–20', purpose: 'For the back of your shoulders and a healthy upper back.', feel: 'The back of your shoulders and upper back.', mistakes: [['Leaning back to pull', 'Go lighter.'], ['Elbows close to your body', 'Pull them out wide.']] }],
+  ['0091', { name: 'Barbell overhead press (seated)', reps: '6–10', purpose: 'The heaviest shoulder press. Good when you want strength.', feel: 'The front of your shoulders and triceps.', mistakes: [['Arching your back', 'Keep your ribs down.'], ['Pressing the bar forward', 'Push it straight up, close to your face.']], safety: 'If it pinches, switch to dumbbells.' }],
+  ['0310', { name: 'Dumbbell front raise', reps: '12–15', purpose: 'Trains the front of your shoulders. Optional if you already do a lot of pressing.', feel: 'The front of your shoulders.', mistakes: [['Swinging', 'Go lighter.'], ['Going too high', 'Stop at eye level.']] }],
+
+  // Biceps
+  ['0031', { name: 'Barbell curl', reps: '8–12', purpose: 'The classic biceps builder, and the one you can load the most.', feel: 'The front of your upper arms.', mistakes: [['Leaning back', 'Go lighter or stand against a wall.'], ['Elbows drifting forward', 'Keep them at your sides.']] }],
+  ['0294', { name: 'Dumbbell curl', reps: '8–12', purpose: 'Both arms work equally, and you can turn your palms up for a stronger squeeze.', feel: 'The front of your upper arms.', mistakes: [['Swinging', 'Stay still and slow down.'], ['Half reps', 'Straighten your arms at the bottom.']] }],
+  ['0315', { name: 'Incline dumbbell curl', reps: '8–12', purpose: 'Leaning back stretches the biceps, so lighter weights feel hard.', feel: 'A stretch in your biceps at the bottom.', mistakes: [['Elbows moving forward', 'Let your arms hang straight down.'], ['Going too heavy', 'Use less than your normal curl.']] }],
+  ['0592', { name: 'Machine preacher curl', reps: '8–12', purpose: 'The pad stops you from cheating, so your biceps do all the work.', feel: 'Low on your biceps.', mistakes: [['Lifting your elbows off the pad', 'Press them down.'], ['Dropping the weight', 'Lower it for 3 seconds.']] }],
+  ['0868', { name: 'Cable curl', reps: '10–15', purpose: 'Keeps your biceps working the whole way. A good last exercise.', feel: 'The front of your upper arms.', mistakes: [['Standing too far', 'Stay close to the pulley.'], ['Leaning back', 'Keep your elbows at your sides.']] }],
+  ['0165', { name: 'Rope hammer curl', reps: '10–15', purpose: 'Thicker arms and forearms, with steady cable tension.', feel: 'The outside of your arms and forearms.', mistakes: [['Wrists bending', 'Keep them straight.'], ['Elbows moving', 'Pin them to your sides.']] }],
+
+  // Triceps
+  ['0194', { name: 'Overhead rope extension', reps: '10–15', purpose: 'Arms overhead stretch the biggest part of the triceps. The best partner for pushdowns.', feel: 'A stretch at the back of your arms.', mistakes: [['Elbows flaring wide', 'Point them forward.'], ['Arching your back', 'Tighten your abs.']] }],
+  ['0060', { name: 'Skullcrusher', reps: '8–12', purpose: 'A heavy triceps exercise lying down. Great for size.', feel: 'The back of your arms, near the elbow.', mistakes: [['Upper arms moving', 'Only your forearms move.'], ['Bar to your nose', 'Lower it just behind your head.']], safety: 'If your elbows hurt, use the rope instead.' }],
+  ['0201', { name: 'Bar pushdown', reps: '10–15', purpose: 'Like the rope version, but you can go a little heavier.', feel: 'The back of your upper arms.', mistakes: [['Elbows moving', 'Pin them to your sides.'], ['Leaning your weight on it', 'Go lighter.']] }],
+  ['0030', { name: 'Close-grip bench press', reps: '6–10', purpose: 'A bench press that moves the work to your triceps. Builds strength for all presses.', feel: 'Your triceps and inner chest.', mistakes: [['Hands too close', 'Shoulder-width is enough, and kinder to your wrists.'], ['Elbows flaring', 'Keep them near your body.']], safety: 'Use safety bars for heavy sets.' }],
+  ['0129', { name: 'Bench dip', reps: '10–20', purpose: 'Triceps with nothing but a bench. Good at home or as a finisher.', feel: 'The back of your arms.', mistakes: [['Going too deep', 'Stop when your elbows reach 90°.'], ['Hips far from the bench', 'Stay close to it.']], safety: 'Stop if the front of your shoulder hurts.' }],
+
+  // Forearms
+  ['0126', { name: 'Barbell wrist curl', reps: '12–20', purpose: 'Builds the inside of your forearms.', feel: 'The inside of your forearms.', mistakes: [['Going heavy', 'Light and slow works better here.'], ['Arms moving', 'Only your wrists move.']] }],
+  ['0082', { name: 'Reverse wrist curl', reps: '12–20', purpose: 'Builds the top of your forearms and balances your wrist.', feel: 'The top of your forearms.', mistakes: [['Too heavy', 'Start with an empty bar.'], ['Short reps', 'Go all the way down and up.']] }],
+
+  // Legs
+  ['0043', { name: 'Barbell squat', first: true, primary: ['Quads', 'Glutes'], reps: '5–8', purpose: 'The king of leg exercises: quads, glutes and your whole core. Do it first on leg day, while you’re fresh.', feel: 'Your thighs and glutes.', mistakes: [['Knees falling inward', 'Push them out over your toes.'], ['Heels lifting', 'Keep your whole foot down.'], ['Rounding your lower back', 'Go only as deep as you can with a flat back.']], safety: 'Squat inside a rack with the safety bars set.' }],
+  ['1760', { name: 'Goblet squat', reps: '8–15', purpose: 'The easiest way to learn a good squat. The dumbbell in front keeps you upright.', feel: 'Your thighs and glutes.', mistakes: [['Leaning forward', 'Elbows down, chest up.'], ['Stopping high', 'Let your elbows reach your knees.']] }],
+  ['0743', { name: 'Hack squat', primary: ['Quads', 'Glutes'], reps: '8–12', purpose: 'A squat where the machine holds you. Great for growing quads without tiring your back.', feel: 'The front of your thighs.', mistakes: [['Hips lifting off the pad', 'Don’t go as deep.'], ['Pushing through your toes', 'Use your whole foot.']] }],
+  ['0770', { name: 'Smith machine squat', primary: ['Quads', 'Glutes'], reps: '8–12', purpose: 'A squat on rails, so you can focus on your legs instead of balance.', feel: 'Your thighs and glutes.', mistakes: [['Feet under the bar', 'Step them a little forward.'], ['Knees caving in', 'Push them out.']] }],
+  ['0585', { name: 'Leg extension', reps: '10–15', purpose: 'Works the quads alone. A good warm-up for the knees or a burning finisher.', feel: 'The front of your thighs.', mistakes: [['Kicking the weight', 'Lift smoothly and pause at the top.'], ['Hips lifting', 'Hold the handles and sit tight.']] }],
+  ['0586', { name: 'Lying leg curl', reps: '10–15', purpose: 'Works the hamstrings alone. Pairs perfectly with leg extensions.', feel: 'The back of your thighs.', mistakes: [['Hips rising', 'Press them into the pad.'], ['Dropping the weight', 'Lower it for 2 to 3 seconds.']] }],
+  ['0599', { name: 'Seated leg curl', reps: '10–15', purpose: 'Sitting stretches the hamstrings more than lying down, so it’s great for size.', feel: 'The back of your thighs.', mistakes: [['Pad too loose', 'Lock your thighs down.'], ['Short reps', 'Let your legs straighten fully.']] }],
+  ['0085', { name: 'Barbell Romanian deadlift', primary: ['Hamstrings', 'Glutes'], reps: '6–10', purpose: 'The heavy version of the hip hinge, for hamstrings and glutes.', feel: 'A stretch behind your thighs.', mistakes: [['Rounding your back', 'Stop when your hips stop moving back.'], ['Bending your knees more and more', 'Keep the same small bend.']], safety: 'Start light. It shouldn’t hurt your lower back.' }],
+  ['1409', { name: 'Barbell glute bridge', reps: '8–12', purpose: 'The strongest exercise for your glutes, and easy on the back.', feel: 'Your glutes squeezing at the top.', mistakes: [['Arching at the top', 'Tuck your chin and ribs.'], ['Pushing through your toes', 'Push through your heels.']], safety: 'Put a pad between the bar and your hips.' }],
+  ['0410', { name: 'Bulgarian split squat', primary: ['Quads', 'Glutes'], reps: '8–12', purpose: 'One leg at a time: big results with light weights, and it evens out your legs.', feel: 'The thigh and glute of your front leg.', mistakes: [['Front foot too close', 'Step further from the bench.'], ['Pushing off the back foot', 'Put your weight on the front leg.']] }],
+  ['0336', { name: 'Dumbbell lunge', primary: ['Quads', 'Glutes'], reps: '8–12', purpose: 'Legs and balance together. Good when the machines are busy.', feel: 'Your thighs and glutes.', mistakes: [['Knee falling inward', 'Keep it over your toes.'], ['Tiny steps', 'Step far enough for two 90° knees.']] }],
+  ['0597', { name: 'Hip abduction machine', reps: '12–20', purpose: 'Trains the outside of your hips, which helps your knees stay in line when you squat.', feel: 'The side of your glutes.', mistakes: [['Bouncing', 'Pause with your legs open.'], ['Slamming back', 'Return slowly.']] }],
+  ['0598', { name: 'Hip adduction machine', reps: '12–20', purpose: 'Trains your inner thighs, which steady you in squats and lunges.', feel: 'Your inner thighs.', mistakes: [['Opening too wide', 'Stop at a comfortable stretch.'], ['Rushing', 'Squeeze for a second.']] }],
+
+  // Calves
+  ['0605', { name: 'Standing calf raise', reps: '10–15', purpose: 'The main calf builder. Calves respond to full, slow reps.', feel: 'Your calves, with a stretch at the bottom.', mistakes: [['Bouncing', 'Pause at the top and the bottom.'], ['Half reps', 'Let your heels drop below the step.']] }],
+  ['0594', { name: 'Seated calf raise', reps: '12–20', purpose: 'Bent knees move the work to the deeper calf muscle.', feel: 'Low on your calves.', mistakes: [['Bouncing', 'Two seconds up, two seconds down.'], ['Too heavy', 'Pick a weight that allows full reps.']] }],
+
+  // Abs
+  ['0175', { name: 'Kneeling cable crunch', reps: '10–15', purpose: 'Abs with weight, so they can grow like any other muscle.', feel: 'The front of your stomach.', mistakes: [['Pulling with your arms', 'Keep your hands by your head.'], ['Sitting back on your heels', 'Keep your hips still and curl your spine.']] }],
+  ['0472', { name: 'Hanging leg raise', reps: '8–15', purpose: 'A hard one for your lower abs and grip. Bend your knees to make it easier.', feel: 'Your lower abs.', mistakes: [['Swinging', 'Start each rep from a dead stop.'], ['Only lifting your thighs', 'Curl your hips up at the top.']] }],
+  ['0872', { name: 'Reverse crunch', reps: '10–20', purpose: 'Lower abs on the floor, with no strain on your neck.', feel: 'Your lower abs.', mistakes: [['Swinging your legs', 'Lift your hips with your abs.'], ['Lower back arching', 'Don’t drop your legs too low.']] }],
+  ['0277', { name: 'Decline crunch', reps: '10–20', purpose: 'The decline makes a simple crunch harder. Hold a plate when it gets easy.', feel: 'Your upper abs.', mistakes: [['Pulling your neck', 'Fingertips behind your ears only.'], ['Sitting all the way up', 'Just curl your shoulders off.']] }],
+  ['0276', { name: 'Dead bug', reps: '8–12 per side', purpose: 'Teaches your core to hold your spine still, which helps every heavy lift.', feel: 'Deep in your stomach.', mistakes: [['Back lifting off the floor', 'Press it down before you move.'], ['Going fast', 'Slow, and breathe out.']] }],
+])

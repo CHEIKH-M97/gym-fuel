@@ -216,7 +216,7 @@ Gemini key, then Settings → Reminders → Save and check → Enable notificati
 ## Updating
 
 Every push to `main` redeploys the app. The installed app checks hourly and when opened, and shows **"A new version
-is available → Update"**. Settings → Version shows the running build (`1.4.0+<commit>`). The Worker is updated
+is available → Update"**. Settings → Version shows the running build (`1.5.0+<commit>`). The Worker is updated
 separately with `cd worker && npx wrangler deploy`.
 
 ## Troubleshooting
@@ -278,7 +278,7 @@ on WebCrypto, no libraries) · GitHub Actions + Pages.
 
 ```
 src/
-  app/        App shell: routes, bottom tab bar (generated from app/tabs.tsx), update banner
+  app/        App shell: routes, bottom tab bar (generated from app/tabs.ts), update banner
   db/         Dexie schema and types, seed data, Tunisian dishes, settings, logging, backup, day types
   data/       Tunisian dish estimates and official Tunisian nutrition values
   features/   One folder per screen: today, log, favorites, entries, history, coach, barcode, settings, reminders
@@ -310,8 +310,10 @@ pwa-assets.config.ts           Icon and iOS splash screen generation
 
 ### Gym tab (exercise library)
 
-- **Exercises** are in `src/data/exercises.ts`. An exercise's `id` is also the name of its video (`.mp4`) and picture
-  (`.webp`) in `public/exercises/`.
+- **Exercises:** `src/data/exerciseLibrary.json` holds all 1,324 (made by `scripts/build-exercises.py` from
+  [exercises-dataset](https://github.com/hasaneyldrm/exercises-dataset), text only, MIT). `src/data/picks.ts` adds full
+  guides for the best ones, and `src/data/exercises.ts` holds the ones that also have a video. `src/data/library.ts`
+  puts them together; only the Gym screens load it.
 - **Videos** are from [wger.de](https://wger.de) by Goulart, CC BY-SA 4.0. Sources: `public/exercises/CREDITS.md`.
 - Pictures are saved for offline use; videos load when you open an exercise.
 - **GIFs** (Settings → Exercise GIFs) are the user's own files. They're stored only on the phone (`gifs` table) and are

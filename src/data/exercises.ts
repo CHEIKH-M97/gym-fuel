@@ -1,50 +1,57 @@
-export const MUSCLES = ['chest', 'shoulders', 'triceps', 'back', 'biceps', 'legs', 'abs'] as const
+export const MUSCLES = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'forearms', 'legs', 'calves', 'abs', 'cardio'] as const
 export type Muscle = (typeof MUSCLES)[number]
 
 export const MUSCLE_LABELS: Record<Muscle, string> = {
   chest: 'Chest',
-  shoulders: 'Shoulders',
-  triceps: 'Triceps',
   back: 'Back',
+  shoulders: 'Shoulders',
   biceps: 'Biceps',
+  triceps: 'Triceps',
+  forearms: 'Forearms',
   legs: 'Legs',
+  calves: 'Calves',
   abs: 'Abs',
+  cardio: 'Cardio',
 }
 
 export const DAYS = ['push', 'pull', 'legs'] as const
 export type GymDay = (typeof DAYS)[number]
 export const DAY_LABELS: Record<GymDay, string> = { push: 'Push', pull: 'Pull', legs: 'Legs' }
 
-export const EQUIPMENT = ['Barbell', 'Dumbbells', 'Cable', 'Machine'] as const
+export const EQUIPMENT = ['Barbell', 'Dumbbells', 'Cable', 'Machine', 'Smith machine', 'Bodyweight', 'Kettlebell', 'Bands', 'Other'] as const
 export type Equipment = (typeof EQUIPMENT)[number]
 
 export interface Exercise {
-  /** Also the file name of its video and picture in public/exercises. */
+  /** For the ones with a video, also its file name in public/exercises. */
   id: string
-  /** Number at the start of this exercise's file name in the Gym visual GIF set. Only used to match files the user adds. */
+  /** Four-digit exercise number. Files the user adds are matched to it by name. */
   gif: string
   name: string
   /** Category in the library. */
   muscle: Muscle
-  day: GymDay
+  day?: GymDay
   equipment: Equipment
   /** Muscles doing most of the work, then the ones helping. */
   primary: string[]
   secondary: string[]
   /** Useful rep range. */
-  reps: string
+  reps?: string
   /** What it is and why you'd do it. */
   purpose: string
   steps: string[]
-  feel: string
+  feel?: string
   mistakes: { wrong: string; fix: string }[]
   safety?: string
-  /** Ids from this list, or plain names for exercises not in it yet. */
-  swaps: string[]
+  /** Hand-picked: listed first. */
+  best?: boolean
+  /** Has a real video. */
+  video?: boolean
+  stretch?: boolean
 }
 
+// Exercises with a full guide and a real video. Everything else is in library.ts.
 // Videos: wger.de by Goulart, CC BY-SA 4.0 (see public/exercises/CREDITS.md).
-export const EXERCISES: Exercise[] = [
+export const GUIDES: Exercise[] = [
   {
     id: 'bench-press',
     gif: '0025',
@@ -70,7 +77,6 @@ export const EXERCISES: Exercise[] = [
       { wrong: 'Hips lifting off the bench', fix: 'Lower the weight and push your feet into the floor.' },
     ],
     safety: 'For heavy sets, use safety bars or ask someone to spot you.',
-    swaps: ['incline-dumbbell-press', 'Dumbbell bench press', 'Machine chest press'],
   },
   {
     id: 'incline-dumbbell-press',
@@ -96,7 +102,6 @@ export const EXERCISES: Exercise[] = [
       { wrong: 'Cutting the rep short', fix: 'Go lighter and lower until you feel the stretch.' },
       { wrong: 'Banging the dumbbells at the top', fix: 'Stop just before they touch.' },
     ],
-    swaps: ['bench-press', 'Incline barbell press', 'Low-to-high cable fly'],
   },
   {
     id: 'dumbbell-shoulder-press',
@@ -123,7 +128,6 @@ export const EXERCISES: Exercise[] = [
       { wrong: 'Half reps', fix: 'Come down to at least ear height.' },
     ],
     safety: 'If it pinches your shoulder, turn your palms to face each other or go lighter.',
-    swaps: ['Machine shoulder press', 'Barbell overhead press', 'lateral-raise'],
   },
   {
     id: 'lateral-raise',
@@ -149,7 +153,6 @@ export const EXERCISES: Exercise[] = [
       { wrong: 'Shrugging up', fix: 'Keep your neck long and push your hands outward.' },
       { wrong: 'Hands higher than elbows', fix: 'Lead with your elbows.' },
     ],
-    swaps: ['Cable lateral raise', 'Machine lateral raise'],
   },
   {
     id: 'rope-pushdown',
@@ -175,7 +178,6 @@ export const EXERCISES: Exercise[] = [
       { wrong: 'Pushing with your bodyweight', fix: 'Go lighter and stay still.' },
       { wrong: 'Stopping before straight arms', fix: 'Finish each rep and pause for a second.' },
     ],
-    swaps: ['Straight-bar pushdown', 'Overhead cable extension', 'Dumbbell skullcrusher'],
   },
   {
     id: 'lat-pulldown',
@@ -200,7 +202,6 @@ export const EXERCISES: Exercise[] = [
       { wrong: 'Pulling with your hands', fix: 'Think “elbows to ribs”.' },
       { wrong: 'Pulling behind your neck', fix: 'Pull to the front. It’s kinder to your shoulders.' },
     ],
-    swaps: ['Pull-up', 'Assisted pull-up machine', 'seated-cable-row'],
   },
   {
     id: 'seated-cable-row',
@@ -225,7 +226,6 @@ export const EXERCISES: Exercise[] = [
       { wrong: 'Rounding your lower back', fix: 'Chest up, and reach less far.' },
       { wrong: 'Shrugging your shoulders', fix: 'Keep them away from your ears.' },
     ],
-    swaps: ['lat-pulldown', 'One-arm dumbbell row', 'Machine row'],
   },
   {
     id: 'hammer-curl',
@@ -251,7 +251,6 @@ export const EXERCISES: Exercise[] = [
       { wrong: 'Elbows moving forward', fix: 'Keep them by your sides.' },
       { wrong: 'Dropping the weight fast', fix: 'The way down builds muscle too. Slow down.' },
     ],
-    swaps: ['Dumbbell curl', 'Barbell curl', 'Rope hammer curl'],
   },
   {
     id: 'leg-press',
@@ -277,7 +276,6 @@ export const EXERCISES: Exercise[] = [
       { wrong: 'Knees falling inward', fix: 'Push them out, in line with your toes.' },
       { wrong: 'Snapping your knees straight', fix: 'Stop just before they lock.' },
     ],
-    swaps: ['Barbell squat', 'Hack squat', 'Dumbbell lunge'],
   },
   {
     id: 'romanian-deadlift',
@@ -304,11 +302,8 @@ export const EXERCISES: Exercise[] = [
       { wrong: 'Weights far from your legs', fix: 'Keep them almost touching you.' },
     ],
     safety: 'Start light. If you feel it mostly in your lower back, stop and check your form.',
-    swaps: ['Barbell Romanian deadlift', 'Lying leg curl', 'Hip thrust'],
   },
 ]
-
-export const exerciseById = new Map(EXERCISES.map((e) => [e.id, e]))
 
 export const exerciseVideo = (id: string) => `${import.meta.env.BASE_URL}exercises/${id}.mp4`
 export const exercisePicture = (id: string) => `${import.meta.env.BASE_URL}exercises/${id}.webp`

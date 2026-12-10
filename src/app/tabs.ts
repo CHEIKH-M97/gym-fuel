@@ -1,10 +1,12 @@
-import type { ComponentType } from 'react'
+import { lazy, type ComponentType } from 'react'
 import { BarChart3, Dumbbell, Home, Plus, Sparkles, type LucideIcon } from 'lucide-react'
 import TodayPage from '../features/today/TodayPage'
 import LogPage from '../features/log/LogPage'
 import HistoryPage from '../features/history/HistoryPage'
 import CoachPage from '../features/coach/CoachPage'
-import GymPage from '../features/gym/GymPage'
+
+// Loaded when first opened: it brings the whole exercise library with it.
+const GymPage = lazy(() => import('../features/gym/GymPage'))
 
 export interface Tab {
   path: string

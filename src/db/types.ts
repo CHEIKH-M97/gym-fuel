@@ -155,7 +155,7 @@ export interface LogProposal {
 
 /** An exercise GIF the user added from their own files. Stays on this phone (not in backups). */
 export interface ExerciseGif {
-  /** Exercise id. */
+  /** Exercise number, like "0025". */
   id: string
   data: ArrayBuffer
   type: string
