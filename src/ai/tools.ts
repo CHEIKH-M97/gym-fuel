@@ -1,5 +1,6 @@
 import { MEALS, type ChatQuestion, type Food, type LogProposal, type MealType, type ProposalItem } from '../db/types'
-import { CHECK_PLAN } from './plan'
+import { perServing } from '../lib/portion'
+import { PROPOSE_PLAN } from './plan'
 import type { ToolCall, ToolDef } from './types'
 
 const num = (description: string) => ({ type: 'number', description })
@@ -13,6 +14,10 @@ export const PROPOSE_LOG: ToolDef = {
   parameters: {
     type: 'object',
     properties: {
+      note: {
+        type: 'string',
+        description: 'Your whole message to the user, shown above the card: your main assumption in 1 or 2 short sentences, plus the answer if they also asked something.',
+      },
       meal: { type: 'string', enum: [...MEALS], description: 'Which meal of the day this is.' },
       date: { type: 'string', description: 'YYYY-MM-DD. Omit for today.' },
       replaces_last_card: {
@@ -32,15 +37,15 @@ export const PROPOSE_LOG: ToolDef = {
             },
             serving_label: { type: 'string', description: 'One serving, e.g. "1 plate (~350 g)" or "100 g".' },
             qty: num('Number of servings. Usually 1 for estimated items.'),
-            protein_g: num('Protein per serving, grams.'),
-            carbs_g: num('Carbs per serving, grams.'),
-            fat_g: num('Fat per serving, grams.'),
+            protein_g: num('Protein in ONE serving, grams (not times qty).'),
+            carbs_g: num('Carbs in ONE serving, grams (not times qty).'),
+            fat_g: num('Fat in ONE serving, grams (not times qty).'),
           },
           required: ['name', 'serving_label', 'qty', 'protein_g', 'carbs_g', 'fat_g'],
         },
       },
     },
-    required: ['meal', 'items'],
+    required: ['note', 'meal', 'items'],
   },
 }
 
@@ -48,7 +53,7 @@ export const PROPOSE_LOG: ToolDef = {
 export const ASK_QUESTION: ToolDef = {
   name: 'ask_question',
   description:
-    'Ask the user ONE short question with tappable answers. Use it after propose_log, only when a missing detail ' +
+    'Ask the user ONE short question with tappable answers. Call it in the same step as propose_log, only when a missing detail ' +
     '(oil, bread, share of the pot, homemade or restaurant) could change the meal by more than about 150 kcal.',
   parameters: {
     type: 'object',
@@ -60,7 +65,7 @@ export const ASK_QUESTION: ToolDef = {
   },
 }
 
-export const COACH_TOOLS: ToolDef[] = [PROPOSE_LOG, ASK_QUESTION, CHECK_PLAN]
+export const COACH_TOOLS: ToolDef[] = [PROPOSE_LOG, ASK_QUESTION, PROPOSE_PLAN]
 
 export function questionFromCall(call: ToolCall): ChatQuestion | null {
   const text = String(call.args.question ?? '').trim().slice(0, 160)
@@ -108,11 +113,13 @@ export function proposalFromCall(call: ToolCall, foodsById: Map<number, Food>, t
     }
     const name = String(it.name ?? '').trim().slice(0, 80)
     if (!name) return []
-    const macros = { p: clampNum(it.protein_g, 300), c: clampNum(it.carbs_g, 500), f: clampNum(it.fat_g, 300) }
+    const label = String(it.serving_label ?? '1 serving').trim().slice(0, 60) || '1 serving'
+    const raw = perServing({ p: clampNum(it.protein_g, 300), c: clampNum(it.carbs_g, 500), f: clampNum(it.fat_g, 300) }, qty, label)
+    const macros = { p: round1(raw.p), c: round1(raw.c), f: round1(raw.f) }
     return [
       {
         name,
-        servingLabel: String(it.serving_label ?? '1 serving').trim().slice(0, 60) || '1 serving',
+        servingLabel: label,
         qty,
         ...macros,
         ai: macros,

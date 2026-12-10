@@ -3,6 +3,7 @@ import { cleanReply } from '../../ai/cleanReply'
 import { TIME_ZONE } from '../../lib/dates'
 import Markdown from '../../components/Markdown'
 import CoachOrb from './CoachOrb'
+import PlanCard from './PlanCard'
 import ProposalCard from './ProposalCard'
 
 const timeFmt = new Intl.DateTimeFormat('en-GB', { timeZone: TIME_ZONE, hour: '2-digit', minute: '2-digit' })
@@ -46,6 +47,7 @@ export default function Message({ message: m, today, scanning, onAnswer }: Props
         </div>
       )}
       {m.proposals?.map((p) => <ProposalCard key={p.callId} messageId={m.id!} proposal={p} today={today} />)}
+      {m.plan && <PlanCard plan={m.plan} />}
       {m.question && (
         <div>
           <p className="mb-2.5 text-lg leading-snug font-semibold text-neutral-50">{m.question.text}</p>

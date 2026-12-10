@@ -5,8 +5,6 @@ export interface ToolDef {
   name: string
   description: string
   parameters: Record<string, unknown>
-  /** A helper the user never sees: text the model writes alongside the call is a draft and isn't shown. */
-  internal?: boolean
 }
 
 export interface ToolCall {
@@ -22,6 +20,8 @@ export interface TurnRequest {
   tools: ToolDef[]
   /** Runs a tool call and returns the result sent back to the model. */
   onToolCall: (call: ToolCall) => Promise<unknown>
+  /** Checked after tool calls: true = the reply is complete, so don't ask the model for more. */
+  isDone?: () => boolean
   signal?: AbortSignal
 }
 

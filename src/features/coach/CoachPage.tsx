@@ -139,7 +139,7 @@ export default function CoachPage() {
                   Open Settings
                 </Link>
               )}
-              {error?.kind === 'server' && error.text.includes(GEMINI_LIGHT_MODEL) && (
+              {(error?.kind === 'server' || error?.kind === 'rate-limit') && error.text.includes(GEMINI_LIGHT_MODEL) && (
                 <button
                   onClick={async () => {
                     await setSetting('geminiModel', GEMINI_LIGHT_MODEL)

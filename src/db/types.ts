@@ -153,6 +153,36 @@ export interface LogProposal {
   replaces?: { messageId: number; callId: string }
 }
 
+/** A meal plan the coach made. Portions and totals come from the app, not from the model. */
+export interface MealPlan {
+  title: string
+  dayType: DayType
+  meals: PlanMeal[]
+  /** The whole day, including anything already eaten. */
+  total: PlanMacros
+  target: PlanMacros
+  /** Set when the plan covers only the rest of today. */
+  eaten?: PlanMacros
+  /** What the app found wrong with it, in plain words. */
+  warnings: string[]
+}
+
+export interface PlanMeal {
+  name: string
+  time?: string
+  /** Why this meal, in a few words. */
+  why?: string
+  items: ({ name: string; portion: string } & PlanMacros)[]
+  total: PlanMacros
+}
+
+export interface PlanMacros {
+  kcal: number
+  p: number
+  c: number
+  f: number
+}
+
 export interface ChatMessage {
   id?: number
   role: 'user' | 'assistant'
@@ -161,6 +191,7 @@ export interface ChatMessage {
   image?: string
   proposals?: LogProposal[]
   question?: ChatQuestion
+  plan?: MealPlan
   /** "provider:model" that produced an assistant message, and its native transcript (replayed to the same model only). */
   provider?: string
   raw?: unknown[]

@@ -1,5 +1,6 @@
 import type { ChatMessage } from '../db/types'
 import { cleanParts, cleanReply, hasLeakedThinking } from './cleanReply'
+import { planText } from './planText'
 import { AiError, type AiProvider, type ToolCall, type TurnRequest } from './types'
 
 // Gemini Interactions API, called directly from the phone (CORS is allowed).
@@ -12,7 +13,7 @@ export const GEMINI_DEFAULT_MODEL = 'gemini-3.8-flash'
 export const GEMINI_MODEL_SUGGESTIONS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-4-hydrogen']
 
 /** Tool-call round trips allowed in one turn (each is one request). */
-const MAX_ROUNDS = 6
+const MAX_ROUNDS = 5
 /** Photos are resent only while they are this recent (in messages), to keep requests small. */
 const IMAGE_WINDOW = 4
 
@@ -66,11 +67,10 @@ export function createGemini(apiKey: string, model: string): AiProvider {
     label: 'Gemini',
     model,
 
-    async runTurn({ system, history, tools, onToolCall, signal }: TurnRequest) {
+    async runTurn({ system, history, tools, onToolCall, isDone, signal }: TurnRequest) {
       const base = toInput(history, model)
       const thinking = history.at(-1)?.image ? 'medium' : 'low'
-      const toolDefs = tools.map(({ name, description, parameters }) => ({ type: 'function', name, description, parameters }))
-      const internal = new Set(tools.filter((t) => t.internal).map((t) => t.name))
+      const toolDefs = tools.map((t) => ({ type: 'function', ...t }))
       const replies: string[] = []
       const transcript: Step[] = []
       for (let round = 0; round < MAX_ROUNDS; round++) {
@@ -80,7 +80,7 @@ export function createGemini(apiKey: string, model: string): AiProvider {
         // Keep every model step (thoughts included, unchanged): stateless mode requires them on the next request.
         transcript.push(...steps)
         const calls = steps.filter((s) => s.type === 'function_call')
-        if (!calls.some((s) => internal.has(String(s.name)))) replies.push(...steps.filter((s) => s.type === 'model_output').map(stepText))
+        replies.push(...steps.filter((s) => s.type === 'model_output').map(stepText))
         if (!calls.length) break
         for (const s of calls) {
           const call = readCall(s)
@@ -97,9 +97,10 @@ export function createGemini(apiKey: string, model: string): AiProvider {
             result: [{ type: 'text', text: JSON.stringify(result) }],
           })
         }
+        if (isDone?.()) break
       }
       let text = joinReplies(replies)
-      if (hasLeakedThinking(text)) {
+      if (hasLeakedThinking(text) && !isDone?.()) {
         // The answer is buried in the model's notes: ask once more for the answer alone.
         try {
           const ask = { type: 'user_input', content: [{ type: 'text', text: 'Send only the final answer to my last message, without your notes.' }] }
@@ -128,7 +129,8 @@ function toInput(history: ChatMessage[], model: string): Step[] {
       const raw = Array.isArray(m.raw) ? (m.raw as Step[]) : []
       const leaked = raw.some((s) => s.type === 'model_output' && hasLeakedThinking(contentParts(s.content).join('')))
       if (m.provider === `gemini:${model}` && raw.length && !leaked) return raw
-      return m.text ? [{ type: 'model_output', content: [{ type: 'text', text: cleanReply(m.text) }] }] : []
+      const text = [cleanReply(m.text), m.plan && planText(m.plan)].filter(Boolean).join('\n\n')
+      return text ? [{ type: 'model_output', content: [{ type: 'text', text }] }] : []
     }
     const content: Record<string, unknown>[] = []
     if (m.image) {
@@ -191,11 +193,17 @@ function toAiError(http: number, err: ApiError, model: string): AiError {
   const detail = err.message ? ` (${err.message})` : ''
   if (err.reason === 'API_KEY_INVALID' || http === 401 || http === 403)
     return new AiError('auth', 'Gemini rejected the API key. Check it in Settings → AI coach.')
-  if (http === 429)
+  if (http === 429) {
+    const perDay = /(\d+) requests per day/i.exec(err.message)?.[1]
+    // Each model has its own free quota, so the lighter one usually still works.
+    const lighter = model === GEMINI_LIGHT_MODEL ? '' : ` Or switch to ${GEMINI_LIGHT_MODEL}, which has its own limit (change it back in Settings → AI coach).`
     return new AiError(
       'rate-limit',
-      'Gemini’s free-tier limit was hit. Wait a minute, then tap Retry. If it keeps happening, today’s quota is used up: try later or pick a lighter model in Settings.',
+      (perDay
+        ? `You’ve used today’s ${perDay} free messages for ${model}. Try again tomorrow.`
+        : 'Gemini’s free limit was hit. Wait a minute, then tap Retry.') + lighter,
     )
+  }
   if (http === 404 || (/model/i.test(err.message) && /not (found|supported)|unknown|invalid/i.test(err.message)))
     return new AiError('model', `The model “${model}” isn’t available. Pick another in Settings → AI coach.${detail}`)
   if (http >= 500)

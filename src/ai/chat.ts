@@ -1,13 +1,15 @@
 import { db } from '../db/schema'
 import { saveFood } from '../db/logging'
 import { rememberCorrections } from '../db/dishMemory'
-import type { ChatMessage, ChatQuestion, Entry, LogProposal } from '../db/types'
+import type { ChatMessage, ChatQuestion, Entry, LogProposal, MealPlan } from '../db/types'
 import { tunisHour } from '../lib/dates'
 import { kcalOf } from '../lib/macros'
 import { mealForHour } from '../lib/meals'
 import { buildCoachSystem } from './context'
 import { getProvider } from './index'
-import { CHECK_PLAN, checkPlan } from './plan'
+import { cleanReply } from './cleanReply'
+import { buildPlan, PROPOSE_PLAN } from './plan'
+import { planText } from './planText'
 import { ASK_QUESTION, COACH_TOOLS, PROPOSE_LOG, proposalFromCall, questionFromCall } from './tools'
 
 /** Messages sent as context: enough for follow-ups, small enough to stay fast and cheap. */
@@ -35,12 +37,16 @@ export async function runAssistant(today: string, signal?: AbortSignal): Promise
   const proposals: LogProposal[] = []
   let question: ChatQuestion | undefined
   let corrects = false
-  let planChecks = 0
+  let plan: MealPlan | undefined
+  const notes: string[] = []
+  let planTries = 0
 
   const { text, raw } = await provider.runTurn({
     system,
     history,
     tools: COACH_TOOLS,
+    // The cards carry the model's message, so a second request just to say "check the card" isn't needed.
+    isDone: () => plan !== undefined || proposals.length > 0 || question !== undefined,
     signal,
     onToolCall: async (call) => {
       if (call.name === ASK_QUESTION.name) {
@@ -49,11 +55,20 @@ export async function runAssistant(today: string, signal?: AbortSignal): Promise
           ? { status: 'shown_to_user', note: 'Wait for the answer. Do not repeat the question in your text.' }
           : { error: 'Needs a question and 2 to 4 options.' }
       }
-      if (call.name === CHECK_PLAN.name) return checkPlan(call, today, ++planChecks)
+      if (call.name === PROPOSE_PLAN.name) {
+        const draft = await buildPlan(call, today)
+        if (!draft) return { error: 'Needs meals with items.' }
+        // One chance to fix it; after that the card says what is off.
+        if (draft.plan.warnings.length && ++planTries < 2) return { status: 'not_shown', problems: draft.plan.warnings, next: 'Choose better foods and call propose_plan again.' }
+        plan = draft.plan
+        notes.push(cleanReply(String(call.args.reply ?? '').trim()))
+        return { status: 'shown_to_user', note: 'The app adjusted the portions. This is what the user sees.', plan: planText(plan) }
+      }
       if (call.name !== PROPOSE_LOG.name) return { error: `Unknown tool ${call.name}` }
       const p = proposalFromCall(call, foodsById, today, mealForHour(tunisHour()))
       if (!p.items.length) return { error: 'No valid items. Each item needs a name and macros.' }
       proposals.push(p)
+      notes.push(cleanReply(String(call.args.note ?? '').trim()))
       if (call.args.replaces_last_card === true) corrects = true
       return { status: 'shown_to_user', note: 'The user will review, edit and confirm the card. It is not logged yet.' }
     },
@@ -61,11 +76,15 @@ export async function runAssistant(today: string, signal?: AbortSignal): Promise
 
   if (corrects) await supersedeLastCard(history, proposals)
 
+  // The message can come as a card's note, as normal text, or (rarely) both: then the fuller one wins.
+  const note = [...new Set(notes)].filter(Boolean).join('\n\n')
+  const reply = text.length > note.length ? text : note
   await db.chat.add({
     role: 'assistant',
-    text: text || (proposals.length || question ? '' : 'I didn’t get a reply from the model. Try rephrasing.'),
+    text: reply || (proposals.length || question || plan ? '' : 'I didn’t get a reply from the model. Try rephrasing.'),
     proposals: proposals.length ? proposals : undefined,
     question,
+    plan,
     provider: `${provider.id}:${provider.model}`,
     raw,
     createdAt: Date.now(),
