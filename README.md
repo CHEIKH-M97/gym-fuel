@@ -216,7 +216,7 @@ Gemini key, then Settings → Reminders → Save and check → Enable notificati
 ## Updating
 
 Every push to `main` redeploys the app. The installed app checks hourly and when opened, and shows **"A new version
-is available → Update"**. Settings → Version shows the running build (`1.3.0+<commit>`). The Worker is updated
+is available → Update"**. Settings → Version shows the running build (`1.4.0+<commit>`). The Worker is updated
 separately with `cd worker && npx wrangler deploy`.
 
 ## Troubleshooting
@@ -308,14 +308,11 @@ pwa-assets.config.ts           Icon and iOS splash screen generation
   To add dishes, extend the list and raise `DISH_PACK` in `src/db/dishes.ts`.
 - **Dates** are computed in Africa/Tunis with `Intl`. Today rolls over at local midnight.
 
-### v2 (workouts, body tracking)
+### Gym tab (exercise library)
 
-The app is ready for it:
-
-- **Database:** add tables in a new `db.version(3).stores({ exercises: …, workouts: …, sets: …, bodyMetrics: … })` in
-  `src/db/schema.ts`. Existing data is kept.
-- **Navigation:** add `{ path: '/gym', label: 'Gym', icon: Dumbbell, Component: GymPage }` to `src/app/tabs.tsx`.
-- **PPL planner:** the gym days, session time and split rotation already exist in the reminder settings (`pushConfig.gym`).
-  `splitFor()` in `src/push/schedule.ts` says which split a date is. A logged workout can move the rotation forward
-  instead of the manual "next session" picker.
-- **Backups:** add new tables to `buildBackup`/`restoreBackup` in `src/db/backup.ts`.
+- **Exercises** are in `src/data/exercises.ts`. An exercise's `id` is also the name of its video (`.mp4`) and picture
+  (`.webp`) in `public/exercises/`.
+- **Videos** are from [wger.de](https://wger.de) by Goulart, CC BY-SA 4.0. Sources: `public/exercises/CREDITS.md`.
+- Pictures are saved for offline use; videos load when you open an exercise.
+- **GIFs** (Settings → Exercise GIFs) are the user's own files. They're stored only on the phone (`gifs` table) and are
+  never part of this repo or of backups. Don't commit GIFs here unless their license allows it.

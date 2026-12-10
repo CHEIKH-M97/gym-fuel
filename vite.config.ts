@@ -35,7 +35,7 @@ export default defineConfig({
         background_color: '#0a0a0a',
       },
       injectManifest: {
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,wasm}'], // manifest.webmanifest is added by the plugin,
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,ico,wasm}'], // manifest.webmanifest is added by the plugin,
         // Splash screens are only fetched by iOS at install time; don't precache them.
         globIgnores: ['**/apple-splash-*.png'],
       },

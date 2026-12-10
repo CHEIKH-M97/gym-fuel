@@ -153,6 +153,15 @@ export interface LogProposal {
   replaces?: { messageId: number; callId: string }
 }
 
+/** An exercise GIF the user added from their own files. Stays on this phone (not in backups). */
+export interface ExerciseGif {
+  /** Exercise id. */
+  id: string
+  data: ArrayBuffer
+  type: string
+  addedAt: number
+}
+
 /** A meal plan the coach made. Portions and totals come from the app, not from the model. */
 export interface MealPlan {
   title: string

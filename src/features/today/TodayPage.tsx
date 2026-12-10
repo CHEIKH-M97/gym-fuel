@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Plus } from 'lucide-react'
+import { Plus, Settings } from 'lucide-react'
 import { db } from '../../db/schema'
 import { useSetting } from '../../db/settings'
 import { setDayType, useDayType } from '../../db/days'
@@ -32,7 +32,17 @@ export default function TodayPage() {
   const totals = sumEntries(entries ?? [])
 
   return (
-    <Page title="Today" action={streak && <StreakBadge streak={streak} />}>
+    <Page
+      title="Today"
+      action={
+        <div className="flex items-center gap-1">
+          {streak && <StreakBadge streak={streak} />}
+          <Link to="/settings" aria-label="Settings" className="-mr-2.5 grid h-11 w-11 place-items-center rounded-full text-neutral-400 active:bg-neutral-800">
+            <Settings size={24} aria-hidden />
+          </Link>
+        </div>
+      }
+    >
       <div className="mb-4 flex items-center justify-between gap-3">
         <span className="text-neutral-400">{prettyDate(today)}</span>
         <DayTypeToggle value={dayType} onChange={(t) => setDayType(today, t)} />

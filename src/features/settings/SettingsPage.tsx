@@ -7,6 +7,7 @@ import Page, { Card } from '../../components/Page'
 import TargetsCard from './TargetsCard'
 import BackupCard from './BackupCard'
 import AiCard from './AiCard'
+import GifsCard from './GifsCard'
 
 const isStandalone = () =>
   window.matchMedia('(display-mode: standalone)').matches ||
@@ -27,7 +28,7 @@ export default function SettingsPage() {
   }, [section])
 
   return (
-    <Page title="Settings">
+    <Page title="Settings" back={{ to: '/', label: 'Today' }}>
       <div className="space-y-4">
         <TargetsCard />
         <AiCard />
@@ -42,6 +43,7 @@ export default function SettingsPage() {
           </span>
           <ChevronRight size={18} className="text-neutral-600" aria-hidden />
         </Link>
+        <GifsCard />
         <BackupCard />
         <Card>
           <h2 className="mb-2 font-semibold">App status</h2>
