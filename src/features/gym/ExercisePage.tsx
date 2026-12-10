@@ -19,17 +19,16 @@ export default function ExercisePage() {
   const back = () => ((window.history.state as { idx?: number } | null)?.idx ? navigate(-1) : navigate('/gym', { replace: true }))
 
   return (
-    <div className="pt-[env(safe-area-inset-top)]">
-      <div className="relative">
-        {/* A new exercise starts from scratch. */}
-        <ExerciseMedia key={e.id} exercise={e} saved={saved} />
-        <button
-          onClick={back}
-          aria-label="Back"
-          className="absolute top-3 left-3 grid h-11 w-11 place-items-center rounded-full bg-neutral-950/70 text-neutral-50"
-        >
-          <ChevronLeft size={24} />
+    <div className="pt-[calc(env(safe-area-inset-top)+0.25rem)]">
+      <div className="px-4">
+        {/* Keeps the white GIF below the area iOS blurs and darkens at the top of the screen. */}
+        <button onClick={back} className="-ml-1 flex h-11 items-center gap-0.5 pr-4 text-sm font-medium text-lime-400">
+          <ChevronLeft size={18} aria-hidden /> Back
         </button>
+        <div className="overflow-hidden rounded-3xl">
+          {/* A new exercise starts from scratch. */}
+          <ExerciseMedia key={e.id} exercise={e} saved={saved} />
+        </div>
       </div>
 
       <div className="px-4 pt-5">

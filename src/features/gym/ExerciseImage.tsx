@@ -25,11 +25,12 @@ export default function ExerciseImage({ exercise: e, saved, className = '' }: Pr
   }, [])
 
   return (
-    <div ref={box} className={`grid place-items-center overflow-hidden ${savedAt ? 'bg-white' : 'bg-neutral-800'} ${className}`}>
+    <div ref={box} className={`relative grid place-items-center overflow-hidden ${savedAt ? 'bg-white' : 'bg-neutral-800'} ${className}`}>
       {url ? (
-        <img src={url} alt="" className="h-full w-full object-contain" />
+        // Out of the layout: in it, a square GIF would stretch this wider box and get cut off.
+        <img src={url} alt="" className="absolute inset-0 h-full w-full object-contain" />
       ) : savedAt || !saved ? null : e.video ? (
-        <img src={exercisePicture(e.id)} alt="" loading="lazy" className="h-full w-full object-cover" />
+        <img src={exercisePicture(e.id)} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
       ) : (
         <Dumbbell size={28} className="text-neutral-600" aria-hidden />
       )}
